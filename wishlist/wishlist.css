@@ -1,0 +1,66 @@
+/* =====================================================
+   AngResham — Wishlist page styles
+   (restyle only; markup/logic preserved)
+   ===================================================== */
+
+/* ---------- Title block ---------- */
+.page-head-row {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 20px; flex-wrap: wrap;
+}
+.page-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.page-head-icon {
+    width: 44px; height: 44px; flex: 0 0 auto;
+    border-radius: 50%; display: grid; place-items: center;
+    background: var(--soft-pink); color: var(--maroon);
+    box-shadow: var(--shadow-sm);
+}
+.page-head-icon svg { width: 22px; height: 22px; }
+.page-head-txt { min-width: 0; }
+.page-head-title {
+    font-size: clamp(1.5rem, 6vw, 2rem); line-height: 1.1;
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.page-head-title .tag-count { transform: translateY(-1px); }
+.page-head-sub { color: var(--muted); font-size: 13.5px; margin-top: 3px; }
+
+.wl-select { flex: 0 0 auto; }
+.wl-select.active,
+.wl-select[aria-pressed="true"] {
+    background: var(--maroon); color: #fff; border-color: var(--maroon);
+}
+
+/* ---------- Wishlist cards (restyle shared .product-card) ---------- */
+/* Top-right control acts as "remove from wishlist"; render as a filled heart
+   in a white circle to match the mockup (tap the heart to un-save). */
+#wishlistGrid .wish-btn[data-wish-remove] {
+    background: rgba(255, 255, 255, .94);
+    color: var(--maroon);
+}
+#wishlistGrid .wish-btn[data-wish-remove]:hover { color: #C0384B; background: #fff; }
+#wishlistGrid .wish-btn[data-wish-remove] svg { display: none; }
+#wishlistGrid .wish-btn[data-wish-remove]::before {
+    content: ""; width: 18px; height: 18px; background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21s-7-4.4-9.2-8.4C1.1 9.3 2.6 6 6 6c2 0 3.2 1.2 4 2.3C10.8 7.2 12 6 14 6c3.4 0 4.9 3.3 3.2 6.6C19 16.6 12 21 12 21Z'/%3E%3C/svg%3E") center/contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21s-7-4.4-9.2-8.4C1.1 9.3 2.6 6 6 6c2 0 3.2 1.2 4 2.3C10.8 7.2 12 6 14 6c3.4 0 4.9 3.3 3.2 6.6C19 16.6 12 21 12 21Z'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+
+/* Full-width ghost "Add to cart" for the wishlist card CTA */
+#wishlistGrid .card-cta .btn-primary {
+    background: #fff; color: var(--maroon);
+    border: 1.5px solid var(--rose-gold); box-shadow: none;
+}
+#wishlistGrid .card-cta .btn-primary:hover {
+    background: var(--soft-pink); border-color: var(--maroon);
+}
+
+/* ---------- Multi-select mode (cosmetic toggle) ---------- */
+#wishlistGrid.selecting .product-card {
+    outline: 2px dashed var(--rose-gold); outline-offset: 3px;
+}
+#wishlistGrid.selecting .wish-btn[data-wish-remove] {
+    background: var(--maroon); color: #fff;
+}
+
+/* ---------- Empty state art tint ---------- */
+.wishlist-empty .art { color: var(--rose-gold); }

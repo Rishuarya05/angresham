@@ -1,0 +1,112 @@
+/* =====================================================
+   AngResham — Our Story (legal/about.php)
+   Editorial page in the store's cream / maroon / gold language.
+   Motion: transform/opacity only (data-inview → .cx-in from couture.js).
+   ===================================================== */
+
+/* ---------- Welcome ---------- */
+.story-intro { padding-top: 46px; }
+.story-grid { display: grid; gap: 34px; align-items: center; }
+.story-copy h2 { font-size: clamp(2rem, 6.5vw, 3.2rem); line-height: 1.08; margin: 10px 0 18px; color: var(--ink); }
+.story-copy h2 em, .story-journey h2 em, .story-offer h2 em, .story-pv h2 em { font-style: italic; font-weight: 400; color: var(--rose-gold); }
+.story-copy p { font-size: 15px; line-height: 1.85; color: var(--ink); margin: 0 0 14px; max-width: 62ch; }
+.story-copy .story-lead { font-family: var(--font-display); font-size: clamp(1.3rem, 4.4vw, 1.6rem); line-height: 1.45; color: var(--maroon); }
+.story-copy .story-lead b { font-weight: 600; }
+.story-place {
+    display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; padding: 8px 15px; border-radius: 999px;
+    border: 1px solid rgba(194, 160, 90, .45); background: #FFFAF1; font-size: 12px; letter-spacing: .06em; color: #7A5A22;
+}
+.story-place svg { width: 16px; height: 16px; color: var(--rose-gold); }
+
+.story-quote {
+    position: relative; overflow: hidden; isolation: isolate; margin: 0; padding: 44px 30px 34px; border-radius: 28px; text-align: center;
+    background: radial-gradient(120% 90% at 85% 0%, #A3264A, transparent 60%), linear-gradient(160deg, #6E1124, #33070F);
+    color: #FBEFE6; box-shadow: 0 30px 60px -34px rgba(76, 11, 24, .75);
+}
+.story-mandala { position: absolute; z-index: -1; width: 380px; height: 380px; right: -140px; top: -140px; color: #FFE7B5; opacity: .16; }
+.story-quote .sq-mark { display: block; font-family: var(--font-display); font-size: 88px; line-height: .6; color: #E9C98A; }
+.story-quote blockquote { margin: 10px 0 12px; font-family: var(--font-display); font-style: italic; font-size: clamp(1.8rem, 6vw, 2.5rem); line-height: 1.15; color: #fff; }
+.story-quote figcaption { font-size: 13.5px; line-height: 1.7; color: rgba(251, 239, 230, .8); max-width: 34ch; margin: 0 auto; }
+.story-quote .zari { margin-top: 18px; }
+
+/* ---------- Journey ---------- */
+.story-band {
+    display: grid; gap: 18px; padding: 30px 26px; border-radius: 28px;
+    background: linear-gradient(180deg, #FFFCF7, #FBF3E8); border: 1px solid var(--line);
+    box-shadow: 0 24px 50px -40px rgba(76, 11, 24, .5); position: relative;
+}
+.story-band::before { content: ""; position: absolute; left: 26px; right: 26px; top: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
+.story-band h2 { font-size: clamp(1.9rem, 6vw, 2.8rem); margin: 6px 0 0; }
+.story-band p { font-size: 15px; line-height: 1.85; color: var(--ink); margin: 0 0 12px; }
+.story-band p:first-child::first-letter { float: left; font-family: var(--font-display); font-size: 3.4em; line-height: .82; padding: 6px 10px 0 0; color: var(--maroon); }
+
+/* ---------- What we offer ---------- */
+.offer-grid { display: grid; gap: 16px; }
+.offer-card {
+    position: relative; padding: 28px 24px 26px; border-radius: 24px; background: var(--white); border: 1px solid var(--line);
+    box-shadow: 0 20px 44px -36px rgba(76, 11, 24, .55); transition: transform .5s var(--lx-ease), box-shadow .5s ease;
+}
+.offer-card .oc-num { position: absolute; top: 20px; right: 22px; font-family: var(--font-display); font-style: italic; font-size: 1.6rem; color: rgba(183, 110, 121, .45); }
+.offer-card .oc-ic { width: 54px; height: 54px; display: grid; place-items: center; border-radius: 50%; color: var(--maroon); background: radial-gradient(circle at 30% 30%, #fff, var(--soft-pink)); box-shadow: 0 0 0 1px rgba(194, 160, 90, .5), 0 10px 20px -12px rgba(110, 17, 36, .5); }
+.offer-card .oc-ic svg { width: 26px; height: 26px; }
+.offer-card h3 { font-family: var(--font-display); font-size: 1.45rem; font-weight: 500; margin: 18px 0 8px; color: var(--ink); }
+.offer-card p { font-size: 14px; line-height: 1.7; color: var(--muted); margin: 0; }
+@media (hover: hover) {
+    .offer-card:hover { transform: translateY(-6px); box-shadow: 0 30px 50px -32px rgba(76, 11, 24, .55); }
+}
+
+/* ---------- Promise & vision ---------- */
+.pv-grid { display: grid; gap: 16px; }
+.pv-card { position: relative; overflow: hidden; isolation: isolate; padding: 30px 26px; border-radius: 26px; background: var(--white); border: 1px solid var(--line); }
+.pv-card .pv-ic { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 14px; margin-bottom: 14px; color: var(--rose-gold); background: #FCF1EC; }
+.pv-card .pv-ic svg { width: 22px; height: 22px; }
+.pv-card h2 { font-size: clamp(1.8rem, 5.6vw, 2.4rem); margin: 6px 0 12px; }
+.pv-card p { font-size: 14.5px; line-height: 1.8; color: var(--ink); margin: 0 0 10px; }
+.pv-card.pv-dark { background: radial-gradient(120% 90% at 85% 0%, #8C4380, transparent 60%), linear-gradient(160deg, #4E1B47, #22091F); border: 0; color: #FBEFE6; }
+.pv-card.pv-dark h2 { color: #fff; }
+.pv-card.pv-dark h2 em { color: #F3D9A0; }
+.pv-card.pv-dark p { color: rgba(251, 239, 230, .86); }
+.pv-card.pv-dark .lx-eyebrow { color: #E9C98A; }
+.pv-card.pv-dark .pv-ic { background: rgba(255, 255, 255, .08); color: #F3D9A0; }
+.pv-mandala { position: absolute; z-index: -1; width: 340px; height: 340px; right: -120px; bottom: -140px; color: #FFE7B5; opacity: .14; }
+
+/* ---------- Signature band ---------- */
+.story-sign { padding: 10px 0 64px; }
+.ss-inner {
+    position: relative; overflow: hidden; text-align: center; padding: 44px 24px; border-radius: 30px;
+    background: linear-gradient(135deg, #3A0812, #6E1124 55%, #8A2438); color: #FBEFE6;
+    box-shadow: 0 34px 70px -40px rgba(58, 8, 18, .9);
+}
+.ss-inner::before, .ss-inner::after { content: ""; position: absolute; left: 24px; right: 24px; height: 1px; background: linear-gradient(90deg, transparent, rgba(233, 201, 138, .7), transparent); }
+.ss-inner::before { top: 16px; } .ss-inner::after { bottom: 16px; }
+.ss-brand { display: block; font-size: 11px; letter-spacing: .34em; text-transform: uppercase; color: #E9C98A; }
+.ss-line { margin: 14px auto 24px; max-width: 22ch; font-family: var(--font-display); font-size: clamp(1.8rem, 6.4vw, 3rem); line-height: 1.15; color: #fff; }
+.ss-line em { font-style: italic; color: #F3D9A0; }
+.ss-ctas { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.ss-ctas .btn { min-width: 190px; }
+.ss-ghost { border: 1px solid rgba(233, 201, 138, .6); color: #FBEFE6; background: transparent; }
+.ss-ghost:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+
+/* ---------- gentle entrance (couture.js adds .cx-wait, then .cx-in) ---------- */
+.story-quote.cx-wait, .story-band.cx-wait, .offer-card.cx-wait, .pv-card.cx-wait, .ss-inner.cx-wait { opacity: 0; transform: translateY(26px); transition: opacity .9s ease, transform 1s var(--lx-ease); }
+.story-quote.cx-in, .story-band.cx-in, .offer-card.cx-in, .pv-card.cx-in, .ss-inner.cx-in { opacity: 1; transform: none; }
+.offer-card:nth-child(2) { transition-delay: .08s; }
+.offer-card:nth-child(3) { transition-delay: .16s; }
+
+/* ---------- larger screens ---------- */
+@media (min-width: 760px) {
+    .offer-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+    .pv-grid { grid-template-columns: 1fr 1fr; gap: 22px; }
+    .story-band { grid-template-columns: minmax(200px, .8fr) 2fr; gap: 40px; padding: 44px 46px; align-items: start; }
+    .story-band::before { left: 46px; right: 46px; }
+    .pv-card { padding: 40px 38px; }
+}
+@media (min-width: 960px) {
+    .story-intro { padding-top: 70px; }
+    .story-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 64px; }
+    .story-quote { padding: 64px 44px 50px; }
+    .ss-inner { padding: 64px 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .story-quote, .story-band, .offer-card, .pv-card, .ss-inner { opacity: 1 !important; transform: none !important; transition: none !important; }
+}

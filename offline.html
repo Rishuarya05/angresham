@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#6E1124">
+<meta name="robots" content="noindex">
+<title>You're offline — AngResham</title>
+<style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+        display: grid; place-items: center; padding: 28px; text-align: center;
+        font-family: "Jost", system-ui, -apple-system, "Segoe UI", sans-serif; color: #33161C;
+        background: radial-gradient(120% 80% at 50% 0%, #F7E0E3, #FBF6EE 60%);
+    }
+    .card { max-width: 380px; }
+    .mark {
+        width: 86px; height: 86px; margin: 0 auto 22px; border-radius: 50%; display: grid; place-items: center;
+        background: radial-gradient(circle at 30% 30%, #fff, #F7E0E3); color: #6E1124;
+        box-shadow: 0 0 0 2px #C2A05A, 0 18px 36px -18px rgba(110, 17, 36, .6);
+    }
+    .mark svg { width: 38px; height: 38px; }
+    .brand { font-family: "Cormorant Garamond", Georgia, serif; font-size: 15px; letter-spacing: .3em; text-transform: uppercase; color: #B76E79; }
+    h1 { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 500; font-size: 34px; line-height: 1.15; margin: 10px 0 10px; color: #6E1124; }
+    p { font-size: 15px; line-height: 1.7; color: #7A5E62; margin: 0 0 24px; }
+    button {
+        appearance: none; border: 0; cursor: pointer; padding: 14px 30px; border-radius: 999px;
+        font: 600 14px/1 inherit; letter-spacing: .08em; color: #fff;
+        background: linear-gradient(135deg, #6E1124, #9A2E48); box-shadow: 0 12px 26px -12px rgba(110, 17, 36, .7);
+    }
+</style>
+</head>
+<body>
+<div class="card">
+    <div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><path d="M12 19.5h.01"/><path d="M3 3l18 18"/></svg></div>
+    <div class="brand">AngResham</div>
+    <h1>You're offline</h1>
+    <p>Your internet connection seems to be away for a moment. Your bag and wishlist are safe — try again once you're back online.</p>
+    <button type="button" onclick="location.reload()">Try again</button>
+</div>
+</body>
+</html>

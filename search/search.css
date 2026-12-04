@@ -1,0 +1,105 @@
+/* =====================================================
+   AngResham — Search page styles
+   (Header/chips/empty-state come from the global system;
+    this file styles the search field + section scaffolding.)
+   ===================================================== */
+
+/* ---------- Search field + button row ---------- */
+.search-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 760px;
+    margin: 0 auto 6px;
+}
+.search-field-lg {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    background: #fff;
+    border: 1px solid var(--gold-soft);
+    border-radius: 999px;
+    padding: 4px 8px 4px 16px;
+    box-shadow: var(--shadow-sm);
+    transition: box-shadow .18s ease, border-color .18s ease;
+}
+.search-field-lg:focus-within { border-color: var(--rose-gold); box-shadow: var(--ring); }
+.search-field-lg .s-ico { width: 20px; height: 20px; color: var(--rose-gold); flex: 0 0 auto; }
+.search-field-lg input {
+    flex: 1 1 auto; min-width: 0;
+    border: none; outline: none; background: transparent;
+    padding: 12px 2px; font-size: 15.5px; color: var(--ink);
+}
+.search-field-lg input::placeholder { color: var(--muted); }
+.search-field-lg input::-webkit-search-cancel-button { display: none; }
+
+.s-clear {
+    width: 32px; height: 32px; flex: 0 0 auto;
+    display: grid; place-items: center;
+    color: var(--muted); border-radius: 50%;
+    transition: background .15s ease, color .15s ease;
+}
+.s-clear:hover { background: var(--soft-pink); color: var(--maroon); }
+.s-clear svg { width: 16px; height: 16px; }
+
+.search-go { flex: 0 0 auto; }
+
+/* ---------- Suggestion blocks (recent / popular) ---------- */
+.suggest-block { margin-top: 26px; }
+.suggest-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 13px;
+}
+.suggest-head h3 {
+    display: inline-flex; align-items: center; gap: 9px;
+    font-family: var(--font-display); font-size: 1.25rem; font-weight: 600;
+}
+.suggest-head .sh-ico { display: inline-grid; place-items: center; color: var(--rose-gold); }
+.suggest-head .sh-ico svg { width: 19px; height: 19px; }
+.suggest-head .sh-ico.flame { color: #E0803B; }
+.link-btn {
+    color: var(--rose-gold); font-size: 13px; font-weight: 600;
+    white-space: nowrap; transition: color .15s ease;
+}
+.link-btn:hover { color: var(--maroon); }
+
+/* Removable recent chips: label + × */
+.chip.removable { padding-inline: 14px 8px; }
+.chip .chip-label { line-height: 1; }
+.chip .chip-x {
+    color: var(--rose-gold);
+    border-radius: 50%;
+    transition: background .15s ease, color .15s ease;
+}
+.chip .chip-x:hover { background: rgba(110,17,36,.10); color: var(--maroon); }
+
+/* ---------- Results header ---------- */
+.results-head {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    gap: 14px; flex-wrap: wrap;
+    margin: 26px 0 16px;
+}
+.results-for { font-size: 13px; color: var(--muted); }
+.results-for span { color: var(--maroon); font-weight: 600; }
+.results-count {
+    font-family: var(--font-display);
+    font-size: 1.3rem; font-weight: 600; color: var(--maroon);
+    line-height: 1.1; margin-top: 2px;
+}
+.results-count span { font-family: inherit; }
+.filter-btn { flex: 0 0 auto; }
+.filter-btn svg { width: 16px; height: 16px; }
+
+/* ---------- Loading state during live search ---------- */
+#searchResults.loading { opacity: .45; pointer-events: none; transition: opacity .2s ease; }
+
+/* ---------- Empty state tweak ---------- */
+.empty-search { margin-top: 8px; }
+
+/* ---------- Desktop ---------- */
+@media (min-width: 900px) {
+    .search-row { margin-bottom: 10px; }
+    .suggest-head h3 { font-size: 1.4rem; }
+}

@@ -1,0 +1,165 @@
+/* =====================================================
+   AngResham — Order Tracking page (Page 8)
+   Loaded only on orders/track-order.php
+   Relies on globals from main.css + components.css
+   (.panel, .panel-title, .pill, .timeline/.tl-*, .btn-wa)
+   ===================================================== */
+
+/* ---------- Hero title ---------- */
+.to-hero { text-align: center; margin-bottom: 24px; }
+.to-hero .pin {
+    width: 52px; height: 52px; margin: 0 auto 10px;
+    border-radius: 50%; display: grid; place-items: center;
+    background: var(--soft-pink); color: var(--maroon);
+    box-shadow: var(--shadow-sm);
+}
+.to-hero .pin svg { width: 26px; height: 26px; }
+.to-hero h1 { font-size: clamp(1.7rem, 6vw, 2.35rem); }
+.to-hero .sub { color: var(--muted); font-size: 14px; margin-top: 5px; max-width: 46ch; margin-inline: auto; }
+
+/* ---------- Lookup form ---------- */
+.to-form { display: flex; gap: 10px; flex-wrap: wrap; }
+.to-form .to-fieldwrap { position: relative; flex: 1 1 260px; display: flex; align-items: center; }
+.to-form .to-fieldwrap > svg {
+    position: absolute; left: 16px; width: 18px; height: 18px;
+    color: var(--rose-gold); pointer-events: none;
+}
+.to-form input {
+    width: 100%; background: var(--white);
+    border: 1px solid var(--gold-soft); border-radius: 999px;
+    padding: 13px 18px 13px 44px; font-size: 14.5px;
+    box-shadow: var(--shadow-sm); color: var(--ink);
+    transition: border-color .15s, box-shadow .15s;
+}
+.to-form input::placeholder { color: var(--muted); }
+.to-form input:focus { outline: none; border-color: var(--rose-gold); box-shadow: var(--ring); }
+.to-form .btn { flex: 0 0 auto; }
+.to-hint {
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+    font-size: 12.5px; color: var(--muted); margin-top: 11px;
+}
+.to-hint svg { width: 15px; height: 15px; color: var(--rose-gold); flex: 0 0 auto; }
+
+/* ---------- Results wrapper ---------- */
+.to-results { margin-top: 24px; }
+
+/* Panel head with status pill on the right */
+.to-phead {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap; margin-bottom: 16px;
+}
+.to-phead .panel-title { margin-bottom: 0; }
+.to-phead .pill svg { width: 13px; height: 13px; }
+
+/* ---------- Order details 3-column grid ---------- */
+.to-grid { display: grid; grid-template-columns: 1fr; gap: 18px; }
+.to-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+@media (min-width: 760px) {
+    .to-grid { grid-template-columns: 1.05fr 1fr 1fr; gap: 24px; }
+    .to-col.mid, .to-col.right { border-left: 1px solid var(--line); padding-left: 24px; }
+}
+
+/* labelled field */
+.to-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.to-field .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.to-field .val {
+    font-size: 14.5px; font-weight: 600; color: var(--ink);
+    display: inline-flex; align-items: center; gap: 8px; word-break: break-word;
+}
+.to-field .val > svg.pre { width: 15px; height: 15px; color: var(--rose-gold); flex: 0 0 auto; }
+
+/* copy button */
+.copy-btn {
+    width: 26px; height: 26px; border-radius: 7px; flex: 0 0 auto;
+    display: inline-grid; place-items: center;
+    color: var(--rose-gold); background: var(--soft-pink);
+    transition: background .15s, color .15s;
+}
+.copy-btn:hover { background: var(--maroon); color: #fff; }
+.copy-btn.copied { background: #E7F4EC; color: #1E874B; }
+.copy-btn svg { width: 14px; height: 14px; }
+
+/* ---------- Middle: item rows ---------- */
+.to-items { display: flex; flex-direction: column; gap: 12px; }
+.oi-row { display: flex; align-items: center; gap: 10px; }
+.oi-row img {
+    width: 46px; height: 58px; object-fit: cover; border-radius: 9px;
+    background: var(--cream-2); flex: 0 0 auto;
+}
+.oi-info { flex: 1; min-width: 0; }
+.oi-name {
+    display: block; font-size: 13.5px; font-weight: 600; color: var(--ink); line-height: 1.3;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.oi-meta { font-size: 12.5px; color: var(--muted); }
+
+.to-more { margin-top: 2px; }
+.to-more > summary {
+    list-style: none; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 13px; font-weight: 600; color: var(--maroon); padding: 4px 0;
+}
+.to-more > summary::-webkit-details-marker { display: none; }
+.to-more > summary svg { width: 15px; height: 15px; transition: transform .2s; }
+.to-more[open] > summary svg { transform: rotate(180deg); }
+.to-more .to-items { margin-top: 12px; }
+
+/* ---------- Right: status + total ---------- */
+.to-srow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.to-srow .lbl { font-size: 13px; color: var(--muted); }
+.to-total { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
+.to-total .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.to-total .val {
+    display: block; font-family: var(--font-display);
+    font-size: 1.55rem; font-weight: 600; color: var(--maroon); line-height: 1.2; margin-top: 2px;
+}
+.to-total .note { font-size: 11.5px; color: var(--muted); }
+
+/* ---------- Shipment information ---------- */
+.ship-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 620px) { .ship-grid { grid-template-columns: repeat(3, 1fr); } }
+.to-track-link {
+    color: var(--maroon); font-weight: 600; text-decoration: underline; text-underline-offset: 3px;
+    display: inline-flex; align-items: center; gap: 5px;
+}
+.to-track-link:hover { color: var(--rose-gold); }
+.to-track-link svg { width: 15px; height: 15px; }
+
+/* ---------- Timeline head + step tail ---------- */
+.to-tl-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap; margin-bottom: 18px;
+}
+.to-tl-head .panel-title { margin-bottom: 0; }
+.to-updated { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.to-updated svg { width: 14px; height: 14px; }
+
+/* time + check share the 3rd (auto) grid column of .tl-step */
+.timeline .tl-end { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; align-self: center; }
+
+.to-cancelled { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
+.to-cancelled svg { width: 20px; height: 20px; color: #C0384B; flex: 0 0 auto; }
+
+/* ---------- Need help banner ---------- */
+.to-help {
+    margin-top: 16px;
+    background: linear-gradient(135deg, var(--soft-pink), var(--cream-2));
+    border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 18px 20px; box-shadow: var(--shadow-sm);
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+}
+.to-help-txt { display: flex; align-items: center; gap: 14px; }
+.to-help-txt .ic {
+    width: 46px; height: 46px; border-radius: 50%; flex: 0 0 auto;
+    background: #fff; display: grid; place-items: center; color: var(--maroon);
+    box-shadow: var(--shadow-sm);
+}
+.to-help-txt .ic svg { width: 22px; height: 22px; }
+.to-help-txt strong { display: block; font-family: var(--font-display); font-size: 1.2rem; color: var(--maroon); }
+.to-help-txt span { font-size: 13px; color: var(--muted); }
+.to-help .btn-wa { flex: 0 0 auto; }
+
+@media (max-width: 540px) {
+    .to-help { flex-direction: column; align-items: flex-start; }
+    .to-help .btn-wa { width: 100%; }
+}

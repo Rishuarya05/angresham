@@ -1,0 +1,202 @@
+/* =====================================================
+   AngResham — Profile / auth styles
+   Login · Register · Profile dashboard (maroon account app-bar)
+   Uses global design system (main.css + components.css).
+   ===================================================== */
+
+/* ---------- Decorative auth top (login / register) ---------- */
+.auth-hero {
+    position: relative;
+    text-align: center;
+    padding: 24px 18px 12px;
+    background: linear-gradient(180deg, var(--soft-pink), var(--cream));
+    border-bottom: 1px solid var(--line);
+    overflow: hidden;
+}
+.auth-hero .corner {
+    position: absolute; width: 78px; height: 78px;
+    color: var(--rose-gold); opacity: .28; pointer-events: none;
+}
+.auth-hero .corner.tl { top: -8px; left: -8px; }
+.auth-hero .corner.tr { top: -8px; right: -8px; transform: scaleX(-1); }
+.auth-hero .orn { width: 52px; height: 32px; margin: 0 auto; color: var(--gold); }
+.auth-hero .orn svg { width: 100%; height: 100%; display: block; }
+.auth-hero .tagline {
+    font-family: var(--font-display); font-style: italic; font-size: 1.02rem;
+    color: var(--rose-gold); letter-spacing: .02em; margin-top: 2px;
+}
+
+.auth-section { padding-top: 22px; }
+.auth-welcome { text-align: center; margin-bottom: 18px; }
+.auth-welcome h1 { font-size: clamp(1.8rem, 7vw, 2.15rem); }
+.auth-welcome p { color: var(--muted); font-size: 13.5px; margin-top: 2px; }
+
+/* ---------- Auth card ---------- */
+.auth-card {
+    background: var(--white); border: 1px solid var(--gold-soft);
+    border-radius: var(--radius-lg); padding: 24px 20px;
+    box-shadow: var(--shadow-md);
+}
+.auth-form .field { margin-bottom: 15px; }
+.auth-form .field > label { font-size: 13px; font-weight: 600; color: var(--ink); }
+.auth-form .field > label small { font-weight: 400; color: var(--muted); }
+
+/* phone input with country-code chip */
+.phone-input {
+    display: flex; align-items: stretch;
+    border: 1px solid var(--line); border-radius: var(--radius-sm);
+    overflow: hidden; background: #fff;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+.phone-input:focus-within { border-color: var(--rose-gold); box-shadow: var(--ring); }
+.phone-input .cc {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 0 12px; background: var(--soft-pink); color: var(--maroon);
+    font-weight: 600; font-size: 14px; white-space: nowrap;
+    border-right: 1px solid var(--line);
+}
+.phone-input .cc .flag { font-size: 15px; line-height: 1; }
+.phone-input .cc svg { width: 13px; height: 13px; opacity: .7; }
+.phone-input .phone-num {
+    flex: 1; min-width: 0; border: none; background: transparent;
+    padding: 12px 14px; font-size: 14.5px; color: var(--ink); outline: none;
+}
+.phone-input .phone-num::placeholder { color: var(--muted); }
+
+/* OR divider */
+.auth-or { display: flex; align-items: center; text-align: center; margin: 18px 0; }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--line)); }
+.auth-or::after { background: linear-gradient(90deg, var(--line), transparent); }
+.auth-or span { padding: 0 14px; font-size: 12px; font-weight: 600; letter-spacing: .14em; color: var(--muted); }
+
+/* Google button */
+.btn-google { background: #fff; color: var(--ink); border: 1px solid var(--line); font-weight: 500; }
+.btn-google:hover { background: var(--cream-2); border-color: var(--gold-soft); }
+.btn-google svg { width: 18px; height: 18px; }
+
+.auth-terms { text-align: center; font-size: 12px; color: var(--muted); margin-top: 14px; line-height: 1.55; }
+.auth-terms a { color: var(--rose-gold); font-weight: 600; }
+
+.auth-secure { justify-content: center; margin-top: 16px; }
+
+/* status / helper text */
+.auth-error, .demo-otp { font-size: 13px; padding: 10px 12px; border-radius: 10px; margin-bottom: 12px; }
+.auth-error { background: #fdecea; color: #c0392b; }
+.demo-otp { background: var(--cream-2); color: var(--maroon); text-align: center; font-weight: 600; letter-spacing: .05em; }
+.auth-alt { text-align: center; font-size: 12.5px; color: var(--muted); margin-top: 14px; }
+.auth-alt a { color: var(--rose-gold); font-weight: 600; }
+
+/* OTP step */
+.otp-sent { text-align: center; font-size: 14px; color: var(--ink); margin-bottom: 16px; }
+.otp-boxes { display: flex; justify-content: center; gap: 10px; margin-bottom: 16px; }
+.otp-digit {
+    width: 52px; height: 58px; text-align: center; font-size: 24px; font-weight: 600;
+    border: 1.5px solid var(--line); border-radius: 14px; background: var(--cream); color: var(--maroon);
+}
+.otp-digit:focus { outline: none; border-color: var(--rose-gold); box-shadow: var(--ring); background: #fff; }
+.otp-foot { display: flex; justify-content: space-between; margin-top: 14px; }
+.link-btn { color: var(--rose-gold); font-size: 13px; font-weight: 500; }
+
+/* =====================================================
+   Profile dashboard — maroon account app-bar
+   ===================================================== */
+.acct-page { padding-top: 22px; }
+
+.acct-hero {
+    display: flex; align-items: center; gap: 16px;
+    background: linear-gradient(135deg, var(--maroon), var(--maroon-dark));
+    color: #fff; border-radius: var(--radius-lg); padding: 22px;
+    box-shadow: var(--shadow-md); border: 1px solid var(--maroon-dark);
+}
+.acct-avatar {
+    width: 66px; height: 66px; border-radius: 50%; flex: 0 0 auto;
+    background: rgba(255,255,255,.14); border: 2px solid var(--gold-soft);
+    display: grid; place-items: center; font-family: var(--font-display);
+    font-size: 28px; color: #fff;
+}
+.acct-id { min-width: 0; }
+.acct-id h1 { color: #fff; font-size: 1.5rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
+.acct-contact { display: flex; align-items: center; gap: 7px; color: #f1d9cf; font-size: 13px; margin-top: 3px; }
+.acct-contact svg { width: 15px; height: 15px; opacity: .85; flex: 0 0 auto; }
+.acct-contact span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.acct-panel { margin-top: 16px; padding: 6px 16px 8px; }
+.acct-panel .panel-title { padding: 10px 0 4px; margin-bottom: 0; }
+
+.acct-row { display: flex; align-items: center; gap: 14px; padding: 14px 0; transition: color .15s ease; }
+.acct-row:not(:last-child) { border-bottom: 1px solid var(--line); }
+.acct-row .ar-ico {
+    width: 40px; height: 40px; border-radius: 12px; flex: 0 0 auto;
+    background: var(--soft-pink); color: var(--maroon);
+    display: grid; place-items: center; transition: background .15s ease;
+}
+.acct-row .ar-ico svg { width: 20px; height: 20px; }
+.acct-row .ar-label { flex: 1; min-width: 0; display: flex; flex-direction: column; font-weight: 500; color: var(--ink); font-size: 15px; }
+.acct-row .ar-label small { font-size: 12px; font-weight: 400; color: var(--muted); }
+.acct-row .ar-badge {
+    background: var(--rose-gold); color: #fff; font-size: 11px; font-weight: 600;
+    min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+    display: grid; place-items: center;
+}
+.acct-row .ar-chev { width: 20px; height: 20px; color: var(--rose-gold); flex: 0 0 auto; }
+.acct-row:hover .ar-ico { background: var(--blush); }
+.acct-row:hover .ar-label { color: var(--maroon); }
+
+.acct-row.danger .ar-ico { background: #FDE9EC; color: #C0384B; }
+.acct-row.danger .ar-label { color: #C0384B; }
+.acct-row.danger .ar-chev { color: #C0384B; }
+.acct-row.danger:hover .ar-ico { background: #FBD9DE; }
+.acct-row.danger:hover .ar-label { color: #C0384B; }
+
+/* ---------- Saved-address cards (used by address.php) ---------- */
+.addr-card { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow-sm); margin-bottom: 12px; position: relative; }
+.addr-card .default-tag { position: absolute; top: 14px; right: 14px; font-size: 10px; font-weight: 600; letter-spacing: .08em; color: var(--maroon); background: var(--soft-pink); padding: 3px 9px; border-radius: 999px; }
+.addr-card p { font-size: 13.5px; line-height: 1.6; color: var(--ink); }
+
+/* ---------- Email + password account forms ---------- */
+.auth-ok { font-size: 13px; padding: 10px 12px; border-radius: 10px; margin-bottom: 12px; background: #E7F4EC; color: #1E874B; }
+.auth-intro { font-size: 14px; color: var(--muted); margin-bottom: 16px; text-align: center; }
+.auth-hint { font-size: 12.5px; color: var(--muted); margin: 8px 0 14px; }
+.label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.label-row label { font-size: 13px; font-weight: 600; color: var(--ink); }
+.label-row .link-btn { font-size: 12.5px; font-weight: 600; }
+.pw-wrap .form-input { padding-right: 64px; }
+.pw-toggle { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--rose-gold); }
+.pw-toggle:hover { background: var(--soft-pink); }
+.form-input.invalid { border-color: #E4B8BE; box-shadow: 0 0 0 3px rgba(192,56,75,.12); }
+.pw-meter { position: relative; height: 4px; border-radius: 4px; background: var(--line); margin-top: 8px; overflow: visible; }
+.pw-meter span { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 4px; transition: width .35s ease, background .35s ease; }
+.pw-meter::after { content: attr(data-label); position: absolute; right: 0; top: 7px; font-size: 11px; color: var(--muted); }
+.pw-meter[data-level="0"] span { width: 12%; background: #C0384B; }
+.pw-meter[data-level="1"] span { width: 30%; background: #D9822B; }
+.pw-meter[data-level="2"] span { width: 55%; background: #C2A05A; }
+.pw-meter[data-level="3"] span { width: 78%; background: #5FA36F; }
+.pw-meter[data-level="4"] span { width: 100%; background: #1E874B; }
+.pw-meter[data-level] + * { margin-top: 18px; }
+.auth-resend { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; margin-top: 14px; font-size: 12.5px; color: var(--muted); }
+.auth-resend .link-btn { font-weight: 600; }
+.auth-sent { text-align: center; }
+.auth-sent p { font-size: 14px; line-height: 1.6; }
+.auth-sent .btn { margin-top: 14px; }
+.sent-ico { width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 50%; display: grid; place-items: center; color: var(--maroon); background: radial-gradient(circle at 30% 30%, #fff, var(--soft-pink)); box-shadow: 0 10px 24px rgba(110,17,36,.12); }
+.sent-ico svg { width: 30px; height: 30px; }
+.dev-link { font-size: 12.5px; line-height: 1.5; padding: 10px 12px; margin: 12px 0; border-radius: 10px; background: #FFF6E5; border: 1px dashed #E0BE72; color: #7A5A12; text-align: left; word-break: break-all; }
+.dev-link a { color: var(--maroon); font-weight: 600; text-decoration: underline; }
+.phone-input .cc { pointer-events: none; }
+
+/* Clear next steps inside login / sign-up errors */
+div.auth-error { line-height: 1.5; }
+.auth-error-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+/* Optional email-confirmation nudge on the profile page */
+.verify-nudge { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: #FFF8EC; border: 1px dashed var(--gold-soft); border-radius: 16px; padding: 12px 14px; margin-bottom: 14px; font-size: 13px; color: var(--ink); }
+.verify-nudge .vn-ico { width: 34px; height: 34px; flex: 0 0 auto; border-radius: 50%; display: grid; place-items: center; background: var(--soft-pink); color: var(--maroon); }
+.verify-nudge .vn-ico svg { width: 18px; height: 18px; }
+.verify-nudge .vn-txt { flex: 1 1 200px; }
+
+/* Add-address form (profile/address.php) */
+.addr-new { margin-top: 12px; padding: 22px 20px; background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg, 22px); box-shadow: var(--shadow-sm); }
+.addr-new-title { display: flex; align-items: center; gap: 9px; margin: 0 0 16px; font-family: var(--font-display); font-size: 1.4rem; font-weight: 500; color: var(--maroon); }
+.addr-new-title svg { color: var(--rose-gold); }
+.addr-form .field { margin-bottom: 13px; }
+.addr-form .field-grid-2 .field { margin-bottom: 13px; }

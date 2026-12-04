@@ -1,0 +1,33 @@
+/* =====================================================
+   AngResham — Legal pages
+   ===================================================== */
+.legal-wrap { max-width: 760px; }
+.legal-head { text-align: center; margin-bottom: 26px; }
+.legal-head .mark { font-family: var(--font-display); font-size: 26px; font-weight: 600; color: var(--maroon); }
+.legal-head .mark .accent { color: var(--rose-gold); font-style: italic; }
+.legal-title { font-size: clamp(1.8rem, 7vw, 2.6rem); margin-top: 6px; }
+.legal-updated { color: var(--muted); font-size: 12.5px; margin-top: 8px; }
+
+.legal-body { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 26px 22px; box-shadow: var(--shadow-sm); }
+.legal-body h2 { font-size: 1.35rem; color: var(--maroon); margin: 24px 0 8px; }
+.legal-body h2:first-child { margin-top: 0; }
+.legal-body h3 { font-size: 1.1rem; color: var(--ink); font-family: var(--font-body); font-weight: 600; margin: 16px 0 6px; }
+.legal-body p { color: var(--ink); opacity: .9; font-size: 14.5px; line-height: 1.8; margin-bottom: 12px; }
+.legal-body ul { margin: 8px 0 14px; padding-left: 4px; }
+.legal-body li { position: relative; padding-left: 22px; margin-bottom: 8px; font-size: 14.5px; line-height: 1.7; color: var(--ink); opacity: .9; }
+.legal-body li::before { content: "✦"; position: absolute; left: 0; color: var(--gold); font-size: 12px; top: 2px; }
+.legal-body a { color: var(--rose-gold); font-weight: 500; }
+.legal-body strong { color: var(--ink); }
+
+/* Contact */
+.contact-grid { display: grid; gap: 16px; }
+@media (min-width: 760px) { .contact-grid { grid-template-columns: 1fr 1fr; } }
+.contact-card { background: var(--cream-2); border-radius: var(--radius); padding: 18px; }
+.contact-card h3 { margin-top: 0; }
+.contact-item { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 12px; font-size: 14px; }
+.contact-item .ic { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 50%; color: var(--rose-gold); background: #fff; box-shadow: 0 0 0 1px rgba(194, 160, 90, .35); }
+.contact-item .ic svg { width: 17px; height: 17px; }
+.contact-form .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.contact-form label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--rose-gold); }
+.contact-form input, .contact-form textarea { border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; background: var(--cream); font-size: 14.5px; }
+.contact-form input:focus, .contact-form textarea:focus { outline: none; border-color: var(--rose-gold); box-shadow: var(--ring); background: #fff; }

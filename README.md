@@ -91,11 +91,12 @@ clear logs and **download a database backup**. Open it on your computer now and 
    Import a backup from the Launch checklist (or `database/angresham.sql` for an empty store).
 3. **Upload the files** — everything in this folder **except** `.claude/`, `.vscode/` and `docs/`.
    Make sure `logs/` and `assets/uploads/` are writable.
-4. **Config files** (server only — never share them):
-   - `config/db.php` — the hosting database name, user and password.
-   - `config/mail-config.php` — Gmail address + 16-character App Password (steps inside the file).
-   - `config/razorpay-config.php` — `rzp_live_` key id + secret, and the webhook secret.
-   - `config/shiprocket-config.php` — optional; manual shipping works without it.
+4. **Secrets go in `*.local.php` files** (server only — `.gitignore` keeps them out of git, `.htaccess` keeps them off the web). Each one only needs the values you change:
+   - `config/db.local.php` — `<?php $DB_NAME = '…'; $DB_USER = '…'; $DB_PASS = '…';` (hosting database).
+   - `config/mail-config.local.php` — `<?php return ['username' => '…@gmail.com', 'password' => '…', 'from_email' => '…@gmail.com'];` (16-character App Password, steps in `config/mail-config.php`).
+   - `config/razorpay-config.local.php` — `<?php return ['key_id' => 'rzp_live_…', 'key_secret' => '…', 'webhook_secret' => '…'];`
+   - `config/shiprocket-config.local.php` — optional; manual shipping works without it.
+   Never put real keys in the main `config/*.php` files — the repository is public.
 5. **Admin → Settings** — change the admin password; fill in Website → *Business & legal details*
    (registered name, address, phone, grievance officer, city), support email, WhatsApp and GSTIN.
 6. **Webhooks**

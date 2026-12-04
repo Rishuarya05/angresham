@@ -1,0 +1,109 @@
+<?php
+/**
+ * AngResham — shared product save logic for Add / Edit product (admin).
+ * Included by add-product.php and edit-product.php; never served on its own.
+ */
+if (!defined('ROOT_PATH')) { http_response_code(404); exit; }
+
+const PRODUCT_STATUSES = ['active' => 'Live on store', 'draft' => 'Draft (hidden)', 'inactive' => 'Hidden', 'out_of_stock' => 'Sold out (visible)'];
+
+/** Field values from POST, falling back to $base (the product row when editing). */
+function product_form_values(array $base = []): array {
+    $keys = ['name','category_id','sku','short_description','description','fabric','color','blouse_color','saree_length',
+             'occasion','care_instructions','mrp','selling_price','stock_quantity','status'];
+    $v = [];
+    foreach ($keys as $k) { $v[$k] = (string)($_POST[$k] ?? ($base[$k] ?? '')); }
+    $v['blouse_piece_available'] = $_SERVER['REQUEST_METHOD'] === 'POST' ? isset($_POST['blouse_piece_available']) : (int)($base['blouse_piece_available'] ?? 1) === 1;
+    $v['is_featured']            = $_SERVER['REQUEST_METHOD'] === 'POST' ? isset($_POST['is_featured']) : (int)($base['is_featured'] ?? 0) === 1;
+    if ($v['status'] === '') { $v['status'] = 'active'; }
+    return $v;
+}
+
+/**
+ * Validate + insert/update a product from POST. Returns [errors[], product id, notes[]].
+ */
+function product_save_from_post(int $id = 0): array {
+    $errors = []; $notes = [];
+    $v = product_form_values();
+    $name = trim($v['name']);
+    $sell = (float)$v['selling_price'];
+    $mrp  = (float)$v['mrp'];
+    $stock = max(0, (int)$v['stock_quantity']);
+    if ($name === '') { $errors[] = 'Give the saree a name.'; }
+    if ($sell <= 0)   { $errors[] = 'Enter a selling price above ₹0.'; }
+    if ($mrp > 0 && $mrp < $sell) { $errors[] = 'MRP can\'t be lower than the selling price (leave MRP empty if there\'s no discount).'; }
+    $sku = trim($v['sku']);
+    if ($sku !== '') {
+        $d = db()->prepare("SELECT 1 FROM products WHERE sku = ? AND id <> ? LIMIT 1");
+        $d->execute([$sku, $id]);
+        if ($d->fetchColumn()) { $errors[] = "Another product already uses SKU {$sku}."; }
+    }
+    if ($errors) { return [$errors, $id, $notes]; }
+
+    $status = array_key_exists($v['status'], PRODUCT_STATUSES) ? $v['status'] : 'active';
+    $synced = stock_status_for($stock, $status);
+    if ($synced !== $status) {
+        $notes[] = $synced === 'out_of_stock' ? 'Stock is 0, so it shows as "Sold out" with a Notify-me button.' : 'Stock was added, so it\'s back on sale.';
+        $status = $synced;
+    }
+    $cat  = $v['category_id'] !== '' ? (int)$v['category_id'] : null;
+    $vals = [
+        $cat, $name, $sku ?: null,
+        trim($v['short_description']) ?: null, trim($v['description']) ?: null,
+        trim($v['fabric']) ?: null, trim($v['color']) ?: null, trim($v['blouse_color']) ?: null,
+        preg_match('/\d+(?:\.\d+)?/', $v['saree_length'], $len) ? $len[0] : null,   // "6.3 m" → "6.3" (the store adds " m")
+        $v['blouse_piece_available'] ? 1 : 0,
+        trim($v['occasion']) ?: null, trim($v['care_instructions']) ?: null,
+        $mrp > 0 ? $mrp : $sell, $sell, $stock, $status, $v['is_featured'] ? 1 : 0,
+    ];
+    if ($id > 0) {
+        $vals[] = $id;
+        db()->prepare(
+            "UPDATE products SET category_id=?, name=?, sku=?, short_description=?, description=?, fabric=?, color=?, blouse_color=?,
+                    saree_length=?, blouse_piece_available=?, occasion=?, care_instructions=?, mrp=?, selling_price=?,
+                    stock_quantity=?, status=?, is_featured=? WHERE id=?"
+        )->execute($vals);
+    } else {
+        array_splice($vals, 2, 0, [unique_slug($name, 'products')]);
+        db()->prepare(
+            "INSERT INTO products (category_id, name, slug, sku, short_description, description, fabric, color, blouse_color,
+                    saree_length, blouse_piece_available, occasion, care_instructions, mrp, selling_price, stock_quantity, status, is_featured)
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+        )->execute($vals);
+        $id = (int)db()->lastInsertId();
+    }
+
+    // Photos
+    if (!empty($_FILES['images']['name'][0])) {
+        $existing = (int)db()->query("SELECT COUNT(*) FROM product_images WHERE product_id = " . (int)$id)->fetchColumn();
+        $primary  = (int)($_POST['primary_index'] ?? -1);
+        if ($existing === 0 && $primary < 0) { $primary = 0; }
+        $n = save_product_images($id, $_FILES['images'], $primary, $existing, $skipped);
+        if ($n) { $notes[] = $n . ' photo' . ($n === 1 ? '' : 's') . ' added.'; }
+        if ($skipped) { $notes[] = 'Skipped: ' . implode(', ', $skipped) . '.'; }
+    }
+
+    if ($stock > 0 && ($alerted = send_stock_alerts($id))) {
+        $notes[] = 'Back-in-stock email sent to ' . $alerted . ' waiting customer' . ($alerted === 1 ? '' : 's') . '.';
+    }
+    return [[], $id, $notes];
+}
+
+/** Remove one photo or make it the main one (edit page). */
+function product_image_op(int $productId, string $op): string {
+    if (!preg_match('/^(delete|primary):(\d+)$/', $op, $m)) { return ''; }
+    $iid = (int)$m[2];
+    $s = db()->prepare("SELECT image_url FROM product_images WHERE id = ? AND product_id = ?");
+    $s->execute([$iid, $productId]);
+    $url = $s->fetchColumn();
+    if ($url === false) { return ''; }
+    if ($m[1] === 'delete') {
+        delete_product_photo($url);   // kept if a past order shows it
+        db()->prepare("DELETE FROM product_images WHERE id = ?")->execute([$iid]);
+        $hasPrimary = (int)db()->query("SELECT COUNT(*) FROM product_images WHERE product_id = $productId AND is_primary = 1")->fetchColumn();
+        if (!$hasPrimary) { db()->query("UPDATE product_images SET is_primary = 1 WHERE product_id = $productId ORDER BY sort_order, id LIMIT 1"); }
+        return 'Photo removed.';
+    }
+    db()->prepare("UPDATE product_images SET is_primary = IF(id = ?, 1, 0) WHERE product_id = ?")->execute([$iid, $productId]);
+    return 'Main photo updated.';
+}

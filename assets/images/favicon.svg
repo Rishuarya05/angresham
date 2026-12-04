@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#6E1124"/>
+  <circle cx="32" cy="32" r="26" fill="none" stroke="#C2A05A" stroke-width="1.2" stroke-dasharray="2 3" opacity=".7"/>
+  <g fill="#E0C27E" transform="translate(8 15) scale(1)">
+    <path d="M24 2c2.2 6.5 2.2 11 0 17-2.2-6-2.2-10.5 0-17Z"/>
+    <path d="M24 19c-4.2-3-6.4-7.2-6.4-12.6 4.2 2 6.6 6.4 6.4 12.6Zm0 0c4.2-3 6.4-7.2 6.4-12.6-4.2 2-6.6 6.4-6.4 12.6Z"/>
+    <path d="M24.2 20.5C18 19.4 13.8 16 10.6 10.6c6.4-1 11.6 2.4 13.6 9.9Zm-.4 0C30 19.4 34.2 16 37.4 10.6c-6.4-1-11.6 2.4-13.6 9.9Z"/>
+  </g>
+  <text x="32" y="52" text-anchor="middle" font-family="Georgia, serif" font-size="11" fill="#F7E3C0" letter-spacing="1">AR</text>
+</svg>

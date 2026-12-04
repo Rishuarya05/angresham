@@ -1,0 +1,87 @@
+/* =====================================================
+   AngResham — Checkout page styles
+   (relies on shared .panel / .sum-* / .radio-card /
+    .sticky-bar / .form-* from components.css)
+   ===================================================== */
+
+/* Stepper */
+.co-stepper { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; margin-bottom: 20px; }
+.co-stepper li { display: flex; flex-direction: column; align-items: center; gap: 5px; position: relative; }
+.co-stepper li:not(:last-child) { flex: 1; }
+.co-stepper li:not(:last-child)::after { content: ""; position: absolute; top: 15px; left: calc(50% + 18px); right: calc(-50% + 18px); height: 2px; background: var(--line); }
+.co-stepper li.active:not(:last-child)::after { background: var(--rose-gold); }
+.co-stepper .dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 1.5px solid var(--line); color: var(--muted); font-weight: 600; font-size: 13px; position: relative; z-index: 1; }
+.co-stepper li.active .dot { background: var(--maroon); border-color: var(--maroon); color: #fff; }
+.co-stepper .lbl { font-size: 11.5px; color: var(--muted); font-weight: 500; text-align: center; }
+.co-stepper li.active .lbl { color: var(--maroon); }
+
+/* Layout */
+.checkout-layout { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 900px) { .checkout-layout { grid-template-columns: 1.15fr .85fr; align-items: start; } }
+
+.step-num { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--maroon); color: #fff; font-size: 13px; font-weight: 600; font-family: var(--font-body); }
+
+/* Order summary items */
+.co-items { display: flex; flex-direction: column; gap: 12px; margin-bottom: 6px; }
+.co-loading { color: var(--muted); font-size: 13px; }
+.co-line { display: grid; grid-template-columns: 52px 1fr auto; gap: 12px; align-items: center; }
+.co-line img { width: 52px; height: 66px; object-fit: cover; border-radius: 10px; background: var(--cream-2); }
+.co-line .nm { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.co-line .nm b { font-family: var(--font-display); font-size: 15px; font-weight: 600; color: var(--ink); line-height: 1.2; }
+.co-line .nm .qty { font-size: 11.5px; color: var(--muted); background: var(--cream-2); padding: 2px 9px; border-radius: 999px; width: fit-content; }
+.co-line .lt { font-weight: 600; color: var(--maroon); white-space: nowrap; }
+.co-tax { font-size: 11.5px; color: var(--muted); margin: 2px 0 10px; }
+
+/* Payment method extras */
+.pay-logos { display: block; font-size: 11.5px; color: var(--muted); margin-top: 6px; }
+.co-trust3 { display: flex; justify-content: space-between; gap: 8px; margin-top: 14px; text-align: center; }
+.co-trust3 div { flex: 1; font-size: 11px; color: var(--muted); line-height: 1.3; }
+.co-trust3 .ic { display: block; font-size: 18px; color: var(--maroon); margin-bottom: 4px; }
+
+/* Promo */
+.promo-row { display: flex; gap: 10px; }
+.promo-row .form-input { flex: 1; }
+
+/* Why list */
+.why-list { display: flex; flex-direction: column; gap: 12px; }
+.why-list li { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--ink); }
+.why-list li svg { width: 20px; height: 20px; color: var(--rose-gold); flex: 0 0 auto; }
+
+/* Trust foot */
+.co-trustfoot { display: flex; align-items: center; gap: 12px; }
+.co-trustfoot svg { width: 30px; height: 30px; color: var(--rose-gold); flex: 0 0 auto; }
+.co-trustfoot b { display: block; font-size: 13.5px; color: var(--ink); }
+.co-trustfoot span { font-size: 12px; color: var(--muted); }
+
+/* Error + invalid */
+.co-error { background: #FDE9EC; color: #C0384B; border-radius: var(--radius-sm); padding: 11px 14px; font-size: 13.5px; font-weight: 500; }
+.form-input.invalid, .form-textarea.invalid, .form-select.invalid { border-color: #C0384B; box-shadow: 0 0 0 3px rgba(192,56,75,.14); }
+
+/* ---- Order success / failed (payment/*.php) ---- */
+.order-result { max-width: 540px; margin: 0 auto; text-align: center; padding-top: 20px; }
+.result-badge { width: 88px; height: 88px; border-radius: 50%; margin: 0 auto 18px; display: grid; place-items: center; font-size: 42px; }
+.result-badge.ok { background: #e8f5ec; color: #2e7d4f; animation: pop .5s cubic-bezier(.34,1.56,.64,1); }
+.result-badge.fail { background: #fdecea; color: #c0392b; }
+@keyframes pop { 0% { transform: scale(0); } 100% { transform: scale(1); } }
+.order-result h1 { font-size: clamp(1.8rem, 7vw, 2.4rem); }
+.order-result .lead { color: var(--muted); margin: 6px 0 4px; }
+.order-num { display: inline-block; margin-top: 10px; background: var(--soft-pink); color: var(--maroon); font-weight: 600; letter-spacing: .05em; padding: 8px 16px; border-radius: 999px; }
+.order-card { background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-sm); padding: 18px; text-align: left; margin-top: 22px; }
+.order-card h3 { font-size: 1.15rem; margin-bottom: 12px; font-family: var(--font-display); }
+.order-card .addr { color: var(--ink); font-size: 13.5px; line-height: 1.6; }
+.result-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 22px; }
+@media (min-width: 560px) { .result-actions { flex-direction: row; justify-content: center; } }
+
+/* Online payment not yet configured */
+.radio-card.is-unavailable { opacity: .6; cursor: not-allowed; background: #FAF6F1; border-style: dashed; }
+.radio-card.is-unavailable:hover { border-color: var(--line); }
+
+/* Promo code states */
+.promo-applied { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 14px; border-radius: var(--radius-sm); background: #E7F4EC; color: #1E874B; border: 1px dashed #8FCBA8; }
+.promo-applied .pa-code { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.promo-applied .pa-code svg { width: 16px; height: 16px; }
+.promo-applied b { letter-spacing: .08em; }
+.promo-applied .link-btn { color: #C0384B; font-weight: 600; }
+.promo-msg { margin-top: 10px; font-size: 12.5px; font-weight: 500; }
+.promo-msg.ok { color: #1E874B; }
+.promo-msg.bad { color: #C0384B; }

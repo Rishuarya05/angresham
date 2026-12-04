@@ -1,0 +1,22 @@
+# AngResham — files that must never be committed (the repo is public)
+
+# Real passwords / API keys live in config/*.local.php (db, mail, razorpay, shiprocket)
+config/*.local.php
+
+# Logs: test emails with account links, error traces with local paths
+logs/*
+!logs/.htaccess
+
+# Photos uploaded through the admin are store content, not code
+# (the folders and their protection files stay)
+assets/uploads/*/*
+!assets/uploads/*/.gitkeep
+
+# Local editor / assistant settings
+.claude/
+.vscode/
+
+# OS clutter
+Thumbs.db
+desktop.ini
+.DS_Store

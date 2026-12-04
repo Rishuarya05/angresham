@@ -1,0 +1,164 @@
+<?php
+/** AngResham — Product Listing ("All Sarees") with filters + sort */
+require_once __DIR__ . '/../config/config.php';
+
+[$tail, $params] = build_products_filter($_GET);
+$total    = count_products($tail, $params);
+$products = fetch_products($tail, $params, PRODUCTS_PER_PAGE);
+$hasMore  = $total > count($products);
+
+$categories = db()->query("SELECT name, slug FROM categories WHERE status='active' ORDER BY sort_order, id")->fetchAll();
+$fabrics    = product_distinct('fabric');
+$colors     = product_distinct('color');
+$occasions  = product_distinct('occasion');
+
+$activeCat   = $_GET['category'] ?? '';
+$activeSort  = $_GET['sort'] ?? 'latest';
+$catName = '';
+foreach ($categories as $c) { if ($c['slug'] === $activeCat) { $catName = $c['name']; } }
+
+// Current filter values for the tiles
+$fv = fn($k) => trim($_GET[$k] ?? '') !== '' ? trim($_GET[$k]) : 'All';
+$priceVal = (isset($_GET['min']) && $_GET['min'] !== '') || (isset($_GET['max']) && $_GET['max'] !== '') ? 'Set' : 'All';
+
+$sortLabels = ['latest' => 'Latest', 'price_low' => 'Price: Low to High', 'price_high' => 'Price: High to Low', 'best' => 'Best Selling'];
+
+$page_title    = ($catName ?: 'All Sarees') . ' — AngResham';
+$page_css      = [url('products/product.css')];
+$page_js       = [url('products/product.js')];
+$active_nav    = 'shop';
+$header_variant = 'title';
+$header_title   = $catName ?: 'All Sarees';
+require_once __DIR__ . '/../includes/header.php';
+
+$ph_title   = $catName ?: 'All';
+$ph_accent  = $catName ? '' : 'Sarees';
+$ph_eyebrow = 'The AngResham Collection';
+$ph_sub     = $products
+    ? $total . ' handpicked ' . ($total === 1 ? 'saree' : 'sarees') . ' to explore'
+    : 'New sarees are on the loom — check back soon';
+$ph_crumbs  = $catName ? ['Shop' => url('products/'), $catName => null] : ['Shop' => null];
+$ph_compact = true;
+include __DIR__ . '/../includes/page-hero.php';
+?>
+
+<!-- Filter tiles -->
+<div class="filter-bar">
+    <div class="container">
+        <div class="filter-tiles">
+            <button class="filter-tile" type="button" data-open-filters>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>
+                <span class="ft-label">Category</span><span class="ft-value"><?= e($catName ?: 'All') ?></span>
+            </button>
+            <button class="filter-tile" type="button" data-open-filters>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M3 8l9-5 9 5-9 5-9-5Z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/></svg>
+                <span class="ft-label">Fabric</span><span class="ft-value"><?= e($fv('fabric')) ?></span>
+            </button>
+            <button class="filter-tile" type="button" data-open-filters>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="9" r="1.4" fill="currentColor"/><circle cx="9" cy="13" r="1.4" fill="currentColor"/><circle cx="15" cy="13" r="1.4" fill="currentColor"/></svg>
+                <span class="ft-label">Color</span><span class="ft-value"><?= e($fv('color')) ?></span>
+            </button>
+            <button class="filter-tile" type="button" data-open-filters>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M12 3l2.2 4.5L19 8l-3.5 3.4.8 4.9L12 14l-4.3 2.3.8-4.9L5 8l4.8-.5L12 3Z"/></svg>
+                <span class="ft-label">Occasion</span><span class="ft-value"><?= e($fv('occasion')) ?></span>
+            </button>
+            <button class="filter-tile" type="button" data-open-filters>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2v20M8 6h6a3 3 0 0 1 0 6H8m0 0h8" stroke-linecap="round"/></svg>
+                <span class="ft-label">Price</span><span class="ft-value"><?= e($priceVal) ?></span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Sort bar -->
+<div class="sort-strip">
+    <div class="container">
+        <div class="sort-bar">
+            <span class="sort-label">Sort by</span>
+            <?php foreach ($sortLabels as $key => $label): ?>
+                <button type="button" class="sort-pill <?= $activeSort === $key ? 'active' : '' ?>" data-sort="<?= $key ?>"><?= e($label) ?></button>
+            <?php endforeach; ?>
+        </div>
+    </div>
+</div>
+
+<section class="section" style="padding-top:16px;">
+    <div class="container">
+        <p class="result-count"><span id="resultCount"><?= $total ?></span> sarees found</p>
+        <div id="productGrid">
+            <?php if ($products): $card_stock = true; ?>
+                <div class="product-grid">
+                    <?php foreach ($products as $p) { include __DIR__ . '/../includes/product-card.php'; } ?>
+                </div>
+            <?php else: ?>
+                <?php include __DIR__ . '/_empty-listing.php'; ?>
+            <?php endif; ?>
+        </div>
+        <div class="load-more-wrap">
+            <button type="button" class="btn btn-outline load-more<?= $hasMore ? '' : ' hide' ?>" id="loadMore" data-page="1">
+                Load more sarees
+            </button>
+        </div>
+    </div>
+</section>
+
+<!-- Filter drawer -->
+<div class="filter-overlay" id="filterOverlay"></div>
+<aside class="filter-drawer" id="filterDrawer" aria-hidden="true">
+    <form id="filterForm" method="get" action="<?= url('products/') ?>">
+        <div class="drawer-head">
+            <h3>Filters</h3>
+            <button type="button" class="icon-btn" id="closeFilters" aria-label="Close">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+        </div>
+        <div class="drawer-body">
+            <div class="field"><label>Category</label>
+                <select class="form-select" name="category">
+                    <option value="">All Categories</option>
+                    <?php foreach ($categories as $c): ?>
+                        <option value="<?= e($c['slug']) ?>" <?= $activeCat===$c['slug']?'selected':'' ?>><?= e($c['name']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="field"><label>Fabric</label>
+                <select class="form-select" name="fabric">
+                    <option value="">All Fabrics</option>
+                    <?php foreach ($fabrics as $f): ?><option value="<?= e($f) ?>" <?= ($_GET['fabric']??'')===$f?'selected':'' ?>><?= e($f) ?></option><?php endforeach; ?>
+                </select>
+            </div>
+            <div class="field"><label>Color</label>
+                <select class="form-select" name="color">
+                    <option value="">All Colors</option>
+                    <?php foreach ($colors as $col): ?><option value="<?= e($col) ?>" <?= ($_GET['color']??'')===$col?'selected':'' ?>><?= e($col) ?></option><?php endforeach; ?>
+                </select>
+            </div>
+            <div class="field"><label>Occasion</label>
+                <select class="form-select" name="occasion">
+                    <option value="">All Occasions</option>
+                    <?php foreach ($occasions as $o): ?><option value="<?= e($o) ?>" <?= ($_GET['occasion']??'')===$o?'selected':'' ?>><?= e($o) ?></option><?php endforeach; ?>
+                </select>
+            </div>
+            <div class="field"><label>Price Range</label>
+                <div class="field-grid-2">
+                    <input class="form-input" type="number" name="min" placeholder="Min ₹" min="0" value="<?= e($_GET['min']??'') ?>">
+                    <input class="form-input" type="number" name="max" placeholder="Max ₹" min="0" value="<?= e($_GET['max']??'') ?>">
+                </div>
+            </div>
+            <input type="hidden" name="sort" id="filterSort" value="<?= e($activeSort) ?>">
+        </div>
+        <div class="drawer-foot">
+            <a href="<?= url('products/') ?>" class="btn btn-outline btn-block">Clear</a>
+            <button type="submit" class="btn btn-primary btn-block">Apply Filters</button>
+        </div>
+    </form>
+</aside>
+
+<!-- hidden sort select kept for JS state -->
+<select id="sortSelect" class="hide" aria-hidden="true">
+    <?php foreach ($sortLabels as $key => $label): ?>
+        <option value="<?= $key ?>" <?= $activeSort===$key?'selected':'' ?>><?= e($label) ?></option>
+    <?php endforeach; ?>
+</select>
+
+<?php require_once __DIR__ . '/../includes/footer.php'; ?>

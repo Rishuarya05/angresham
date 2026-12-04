@@ -1,0 +1,382 @@
+<?php
+/** AngResham — Product Details */
+require_once __DIR__ . '/../config/config.php';
+
+$id = (int)($_GET['id'] ?? 0);
+$rows = fetch_products('WHERE p.id = ?', [$id], 1);
+$product = $rows[0] ?? null;
+
+// Hidden / draft sarees: customers get "not found"; a logged-in admin gets a preview.
+$adminPreview = $product && !in_array($product['status'], ['active', 'out_of_stock'], true) && is_admin();
+if ($adminPreview) { $page_noindex = true; }
+if (!$product || (!in_array($product['status'], ['active', 'out_of_stock'], true) && !$adminPreview)) {
+    $nf_title   = 'Saree not found';
+    $nf_message = 'This saree may have been sold out for good or removed from our collection.';
+    include ROOT_PATH . '/includes/not-found.php';
+    exit;
+}
+
+$imgStmt = db()->prepare("SELECT image_url, alt_text FROM product_images WHERE product_id = ? AND status='active' ORDER BY is_primary DESC, sort_order, id");
+$imgStmt->execute([$id]);
+$images = $imgStmt->fetchAll();
+if (!$images) { $images = [['image_url' => '', 'alt_text' => $product['name']]]; }
+
+$similar = fetch_products('WHERE p.category_id = ? AND p.id <> ? AND p.status = "active" ORDER BY p.is_featured DESC, p.created_at DESC',
+    [$product['category_id'], $id], 4);
+
+$pct   = discount_pct($product['mrp'], $product['selling_price']);
+$save  = max(0, (float)$product['mrp'] - (float)$product['selling_price']);
+$stock = (int)$product['stock_quantity'];
+$out   = $product['status'] === 'out_of_stock' || $stock <= 0;
+$currentUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http')
+            . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . ($_SERVER['REQUEST_URI'] ?? '');
+$waMsg = "Hello AngResham, I am interested in this saree:\n"
+       . "Product Name: {$product['name']}\n"
+       . "Price: " . money($product['selling_price']) . "\n"
+       . "Product Link: {$currentUrl}\n"
+       . "Please share more details.";
+
+// ---- Reviews ----
+$rating     = product_rating($product);
+$reviews    = $rating['count'] > 0 ? approved_reviews($id) : [];
+$breakdown  = $rating['count'] > 0 ? rating_breakdown($id) : [];
+$me         = current_user();
+$canReview  = $me ? (bool)review_order_for((int)$me['id'], $id) : false;
+$myReview   = $me ? user_review((int)$me['id'], $id) : null;
+$reviewFlash = $_SESSION['review_flash'] ?? null;
+unset($_SESSION['review_flash']);
+
+// ---- Store policies for the details accordions ----
+$freeShipAbove = (int)get_setting('free_shipping_above', 1499);
+$shipCharge    = (int)get_setting('shipping_charge', 79);
+$returnDays    = return_window_days();
+
+// ---- Back-in-stock alert state ----
+$alertEmail = $me['email'] ?? '';
+$alertFlash = $_SESSION['alert_flash'] ?? null;
+unset($_SESSION['alert_flash']);
+
+// ---- Share / SEO ----
+$firstImg   = trim((string)($images[0]['image_url'] ?? ''));
+$page_image = $firstImg === '' ? '' : (preg_match('#^https?://#', $firstImg) ? $firstImg : abs_url(ltrim($firstImg, '/')));
+$page_type  = 'product';
+$jsonLd = [
+    '@context' => 'https://schema.org',
+    '@type'    => 'Product',
+    'name'     => $product['name'],
+    'sku'      => $product['sku'] ?: ('AR-' . $id),
+    'description' => trim(strip_tags((string)($product['short_description'] ?: $product['description'] ?: $product['name']))),
+    'brand'    => ['@type' => 'Brand', 'name' => 'AngResham'],
+    'offers'   => [
+        '@type'         => 'Offer',
+        'priceCurrency' => 'INR',
+        'price'         => number_format((float)$product['selling_price'], 2, '.', ''),
+        'availability'  => $out ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
+        'url'           => abs_url('products/product-details.php?id=' . $id),
+    ],
+];
+if ($page_image !== '') { $jsonLd['image'] = [$page_image]; }
+if ($rating['count'] > 0) {
+    $jsonLd['aggregateRating'] = ['@type' => 'AggregateRating', 'ratingValue' => $rating['stars'], 'reviewCount' => $rating['count']];
+}
+$page_jsonld = $jsonLd;
+
+$page_title     = $product['name'] . ' — AngResham';
+$page_desc      = $product['short_description'] ?: ('Buy ' . $product['name'] . ' at AngResham.');
+$page_css       = [url('products/product.css')];
+$page_js        = [url('products/product.js')];
+$active_nav     = 'shop';
+$header_variant = 'back';
+require_once __DIR__ . '/../includes/header.php';
+
+$facts = [];
+if (!empty($product['fabric']))       { $facts['Fabric'] = $product['fabric']; }
+if (!empty($product['color']))        { $facts['Colour'] = $product['color']; }
+if (!empty($product['saree_length'])) { $facts['Length'] = rtrim(rtrim((string)$product['saree_length'], '0'), '.') . ' m'; }
+$facts['Blouse piece'] = ((int)$product['blouse_piece_available'] === 1) ? 'Included' : 'Not included';
+if (!empty($product['occasion']))     { $facts['Occasion'] = $product['occasion']; }
+$descParas = array_values(array_filter(array_map('trim', preg_split('/\n\s*\n/', (string)($product['description'] ?? '')))));
+$intro     = trim((string)($product['short_description'] ?? ''));
+// The one-line intro is already shown above the details; do not repeat it as the first description paragraph.
+if ($descParas && $intro !== '' && strcasecmp(trim($descParas[0]), $intro) === 0) { array_shift($descParas); }
+$bag = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l-1 12H7L6 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>';
+$heart = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20s-7-4.4-9.2-8.4C1.1 8.3 2.6 5 6 5c2 0 3.2 1.2 4 2.3C10.8 6.2 12 5 14 5c3.4 0 4.9 3.3 3.2 6.6C19 15.6 12 20 12 20Z"/></svg>';
+$mainImg = image_url($images[0]['image_url'], $product['name'], $id);
+?>
+
+<section class="pd-page">
+    <div class="container">
+        <?php if ($adminPreview): ?>
+            <p class="pd-preview-note">Admin preview — this saree is <b><?= e($product['status'] === 'draft' ? 'a draft' : 'hidden') ?></b>, so customers can't see it.
+                <a href="<?= url('admin/products/edit-product.php?id=' . (int)$product['id']) ?>">Edit in admin →</a></p>
+        <?php endif; ?>
+        <nav class="lx-crumbs pd-crumbs" aria-label="Breadcrumb">
+            <a href="<?= url('') ?>">Home</a><span class="sep" aria-hidden="true">✦</span>
+            <a href="<?= url('products/') ?>">Sarees</a>
+            <?php if (!empty($product['category_slug'])): ?>
+                <span class="sep" aria-hidden="true">✦</span><a href="<?= url('products/?category=' . rawurlencode($product['category_slug'])) ?>"><?= e($product['category_name']) ?></a>
+            <?php endif; ?>
+            <span class="sep" aria-hidden="true">✦</span><span aria-current="page"><?= e($product['name']) ?></span>
+        </nav>
+
+        <div class="pd-grid">
+            <!-- ============ Gallery (fits the screen; thumbnails beside it on desktop) ============ -->
+            <div class="pd-gallery<?= count($images) > 1 ? ' has-thumbs' : '' ?>">
+                <?php if (count($images) > 1): ?>
+                <div class="pd-thumbs" role="list">
+                    <?php foreach ($images as $i => $im): $full = image_url($im['image_url'], $product['name'], $id); ?>
+                        <button class="pd-thumb <?= $i === 0 ? 'active' : '' ?>" data-full="<?= e($full) ?>" type="button" role="listitem" aria-label="View image <?= $i + 1 ?>">
+                            <img src="<?= e($full) ?>" alt="<?= e($im['alt_text'] ?: $product['name']) ?>">
+                        </button>
+                    <?php endforeach; ?>
+                </div>
+                <?php endif; ?>
+                <div class="pd-main">
+                    <img id="pdMainImage" src="<?= e($mainImg) ?>" alt="<?= e($product['name']) ?>">
+                    <?php if (count($images) > 1): ?>
+                        <!-- phones: swipeable strip of every photo (hidden on desktop, which uses the thumbnails) -->
+                        <div class="pd-slides" data-pd-slides>
+                            <?php foreach ($images as $i => $im): ?>
+                                <div class="pd-slide"><img src="<?= e(image_url($im['image_url'], $product['name'], $id)) ?>" alt="<?= e(($im['alt_text'] ?: $product['name']) . ' — photo ' . ($i + 1)) ?>" draggable="false"<?= $i ? ' loading="lazy"' : '' ?>></div>
+                            <?php endforeach; ?>
+                        </div>
+                        <div class="pd-dots" aria-hidden="true"><?php foreach ($images as $i => $im): ?><i<?= $i === 0 ? ' class="on"' : '' ?>></i><?php endforeach; ?></div>
+                    <?php endif; ?>
+                    <?php if ($pct > 0): ?><span class="pd-badge"><?= $pct ?>% off</span><?php endif; ?>
+                    <button class="pd-wish wish-btn" type="button" data-wish="<?= $id ?>" data-id="<?= $id ?>" aria-label="Add to wishlist"><?= str_replace('<svg ', '<svg class="ic-heart" ', $heart) ?></button>
+                    <span class="pd-counter">1/<?= count($images) ?></span>
+                </div>
+            </div>
+
+            <!-- ============ Buying panel ============ -->
+            <div class="pd-info">
+                <?php if (!empty($product['category_name'])): ?><span class="pd-cat"><?= e($product['category_name']) ?></span><?php endif; ?>
+                <h1 class="pd-title"><?= e($product['name']) ?></h1>
+                <div class="pd-rating">
+                    <?php if ($rating['count'] > 0): ?>
+                        <?= stars_html($rating['stars'], 'stars stars-sm') ?>
+                        <b><?= number_format($rating['stars'], 1) ?></b>
+                        <a href="#reviews"><?= $rating['count'] ?> review<?= $rating['count'] === 1 ? '' : 's' ?></a>
+                    <?php else: ?>
+                        <span>Handpicked for AngResham</span><span class="dot">·</span><a href="#reviews">No reviews yet</a>
+                    <?php endif; ?>
+                </div>
+
+                <div class="pd-price">
+                    <span class="now"><?= money($product['selling_price']) ?></span>
+                    <?php if ($pct > 0): ?>
+                        <s class="mrp"><?= money($product['mrp']) ?></s>
+                        <span class="off"><?= $pct ?>% off</span>
+                    <?php endif; ?>
+                </div>
+                <p class="pd-tax">Inclusive of all taxes<?= $save > 0 ? ' · You save ' . money($save) : '' ?></p>
+
+                <?php if ($intro !== ''): ?><p class="pd-intro"><?= e($intro) ?></p><?php endif; ?>
+
+                <dl class="pd-facts">
+                    <?php foreach ($facts as $k => $v): ?>
+                        <div><dt><?= e($k) ?></dt><dd><?= e($v) ?></dd></div>
+                    <?php endforeach; ?>
+                </dl>
+
+                <p class="pd-stock <?= $out ? 'out' : ($stock <= 5 ? 'low' : 'in') ?>">
+                    <?= $out ? 'Currently out of stock' : ($stock <= 5 ? 'In stock — only ' . $stock . ' left' : 'In stock, ready to ship') ?>
+                </p>
+
+                <!-- Purchase -->
+                <?php if ($out): ?>
+                    <form class="notify-box" method="post" action="<?= url('products/notify-me.php') ?>" id="notify">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="product_id" value="<?= $id ?>">
+                        <h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg> Notify me when it's back</h4>
+                        <?php if ($alertFlash): ?><p class="notify-msg <?= e($alertFlash[0]) ?>"><?= e($alertFlash[1]) ?></p><?php endif; ?>
+                        <div class="pd-inline">
+                            <input type="email" name="email" value="<?= e($alertEmail) ?>" placeholder="Your email" required autocomplete="email">
+                            <button class="btn btn-primary" type="submit">Notify me</button>
+                        </div>
+                        <p class="notify-hint">We'll email you once, as soon as it's back.</p>
+                    </form>
+                    <div class="pd-buy"><button class="btn btn-ghost pd-wish-wide" type="button" data-wish="<?= $id ?>" data-id="<?= $id ?>"><?= $heart ?> Save to Wishlist</button></div>
+                <?php else: ?>
+                    <div class="pd-buy" id="pdBuy">
+                        <div class="pd-buy-row">
+                            <button class="btn btn-primary pd-add" type="button" data-add-cart="<?= $id ?>"><?= $bag ?> Add to Bag</button>
+                            <button class="pd-wish-sq wish-btn" type="button" data-wish="<?= $id ?>" data-id="<?= $id ?>" aria-label="Save to wishlist"><?= str_replace('<svg ', '<svg class="ic-heart" ', $heart) ?></button>
+                        </div>
+                        <button class="btn btn-gold pd-buynow" type="button" data-buy-now="<?= $id ?>">Buy Now</button>
+                    </div>
+                <?php endif; ?>
+                <p class="pd-ask">Questions about this saree? <?= wa_help_link($waMsg, 'Ask us on WhatsApp', '', 'Ask us') ?></p>
+
+                <!-- Delivery (one compact row) -->
+                <div class="pd-delivery">
+                    <div class="pd-inline">
+                        <label for="pincodeInput" class="pd-deliv-ico" title="Check delivery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M1 6h13v10H1zM14 9h4l3 3v4h-7"/><circle cx="5.5" cy="18" r="1.6"/><circle cx="17.5" cy="18" r="1.6"/></svg></label>
+                        <input type="text" id="pincodeInput" inputmode="numeric" maxlength="6" placeholder="Enter pincode to check delivery">
+                        <button class="btn btn-outline btn-sm" id="pinCheck" type="button">Check</button>
+                    </div>
+                    <p class="delivery-msg" id="deliveryMsg"></p>
+                </div>
+
+                <!-- Trust -->
+                <ul class="pd-trust">
+                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.5 8 8 11 4.5-3 8-6 8-11V5z"/><path d="m9 12 2 2 4-4"/></svg>Quality checked</li>
+                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="6" width="15" height="12" rx="2"/><path d="M17 10h3l2 3v3h-5"/></svg>Cash on Delivery</li>
+                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><?= $returnDays ?>-day returns</li>
+                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M1 6h13v10H1zM14 9h4l3 3v4h-7"/><circle cx="5.5" cy="18" r="1.6"/><circle cx="17.5" cy="18" r="1.6"/></svg>Free above <?= money($freeShipAbove) ?></li>
+                </ul>
+
+                <a class="pd-more" href="#details">Description, fabric &amp; care, shipping and returns
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                </a>
+            </div>
+        </div>
+
+        <!-- ============ The details — one tab open at a time, so the page never turns into a wall of text ============ -->
+        <section class="pd-section pd-details" id="details">
+            <div class="pd-tabs" role="tablist" aria-label="Saree details">
+                <button type="button" role="tab" id="tab-desc" aria-controls="panel-desc" aria-selected="true" class="active">Description</button>
+                <button type="button" role="tab" id="tab-care" aria-controls="panel-care" aria-selected="false" tabindex="-1">Fabric &amp; care</button>
+                <button type="button" role="tab" id="tab-ship" aria-controls="panel-ship" aria-selected="false" tabindex="-1">Shipping</button>
+                <button type="button" role="tab" id="tab-ret" aria-controls="panel-ret" aria-selected="false" tabindex="-1">Returns</button>
+            </div>
+
+            <div class="pd-panel" role="tabpanel" id="panel-desc" aria-labelledby="tab-desc">
+                <div class="pd-desc-grid">
+                    <div class="pd-desc-text">
+                        <?php if ($intro !== ''): ?><p class="pd-desc-lead"><?= e($intro) ?></p><?php endif; ?>
+                        <?php foreach ($descParas as $para): ?><p><?= nl2br(e($para)) ?></p><?php endforeach; ?>
+                        <?php if (!$descParas && $intro === ''): ?><p>Handpicked for AngResham for its weave, drape and finish.</p><?php endif; ?>
+                    </div>
+                    <dl class="pd-spec">
+                        <dt>At a glance</dt>
+                        <?php foreach ($facts as $k => $v): ?><div><dt><?= e($k) ?></dt><dd><?= e($v) ?></dd></div><?php endforeach; ?>
+                        <?php if (!empty($product['sku'])): ?><div><dt>SKU</dt><dd><?= e($product['sku']) ?></dd></div><?php endif; ?>
+                    </dl>
+                </div>
+            </div>
+            <div class="pd-panel" role="tabpanel" id="panel-care" aria-labelledby="tab-care" hidden>
+                <?php if (!empty($product['fabric'])): ?><p><b>Fabric:</b> <?= e($product['fabric']) ?><?= !empty($product['saree_length']) ? ' · ' . e(rtrim(rtrim((string)$product['saree_length'], '0'), '.')) . ' m saree' : '' ?><?= (int)$product['blouse_piece_available'] === 1 ? ' · with blouse piece' : '' ?></p><?php endif; ?>
+                <p><?= e($product['care_instructions'] ?: 'We recommend dry cleaning for silk and zari sarees. Store folded in a muslin cloth, away from direct sunlight, and refold occasionally to protect the zari.') ?></p>
+            </div>
+            <div class="pd-panel" role="tabpanel" id="panel-ship" aria-labelledby="tab-ship" hidden>
+                <p>Free shipping on orders above <?= money($freeShipAbove) ?>; a flat <?= money($shipCharge) ?> below that. Cash on Delivery is available across India.</p>
+                <p>Every saree is quality-checked before dispatch, and you'll receive tracking details as soon as it ships.</p>
+            </div>
+            <div class="pd-panel" role="tabpanel" id="panel-ret" aria-labelledby="tab-ret" hidden>
+                <p>Returns are accepted within <?= $returnDays ?> days of delivery for unused sarees with tags and the blouse piece intact. Request a return from <a href="<?= url('orders/my-orders.php') ?>">My Orders</a>.</p>
+                <p><a href="<?= url('legal/return-refund-policy.php') ?>">Read the full return policy →</a></p>
+            </div>
+        </section>
+
+        <!-- ============ Ratings & reviews ============ -->
+        <section class="pd-section pd-reviews" id="reviews">
+            <div class="section-head-row"><div><span class="lx-eyebrow">From verified buyers</span><h2>Ratings &amp; Reviews</h2></div></div>
+            <?php if ($reviewFlash): ?><p class="review-flash <?= e($reviewFlash[0]) ?>"><?= e($reviewFlash[1]) ?></p><?php endif; ?>
+            <div class="rv-layout<?= $reviews ? '' : ' rv-solo' ?>">
+                <div class="rv-summary">
+                    <div class="rv-score-block">
+                        <?php if ($rating['count'] > 0): ?>
+                            <div class="rv-score"><?= number_format($rating['stars'], 1) ?><small>/5</small></div>
+                            <?= stars_html($rating['stars'], 'stars') ?>
+                            <p class="rv-count">Based on <?= $rating['count'] ?> verified review<?= $rating['count'] === 1 ? '' : 's' ?></p>
+                            <div class="rv-bars">
+                                <?php foreach ($breakdown as $star => $n): $w = $rating['count'] ? round($n / $rating['count'] * 100) : 0; ?>
+                                    <div class="rv-bar"><span><?= $star ?>★</span><i><b style="width:<?= $w ?>%"></b></i><em><?= $n ?></em></div>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php else: ?>
+                            <div class="rv-empty">
+                                <?= stars_html(0, 'stars') ?>
+                                <p><b>No reviews yet.</b> Reviews come only from customers who have received this saree.</p>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                    <div class="rv-write">
+                        <?php if (!$me): ?>
+                            <p>Bought this saree? <a href="<?= url('profile/login.php?next=' . rawurlencode('products/product-details.php?id=' . $id)) ?>">Log in</a> to share your review.</p>
+                        <?php elseif (!$canReview): ?>
+                            <p>You can review this saree once your order has been delivered.</p>
+                        <?php else: ?>
+                            <?php if ($myReview): ?>
+                                <p class="rv-mine">Your review is <b><?= e($myReview['status'] === 'approved' ? 'published' : ($myReview['status'] === 'rejected' ? 'not published' : 'awaiting approval')) ?></b>. You can edit it below.</p>
+                            <?php endif; ?>
+                            <form method="post" action="<?= url('products/submit-review.php') ?>" class="rv-form">
+                                <?= csrf_field() ?>
+                                <input type="hidden" name="product_id" value="<?= $id ?>">
+                                <div class="rv-stars-input" role="radiogroup" aria-label="Your rating">
+                                    <?php $cur = (int)($myReview['rating'] ?? 0); for ($s = 5; $s >= 1; $s--): ?>
+                                        <input type="radio" id="rvs<?= $s ?>" name="rating" value="<?= $s ?>" <?= $cur === $s ? 'checked' : '' ?> required>
+                                        <label for="rvs<?= $s ?>" title="<?= $s ?> star<?= $s > 1 ? 's' : '' ?>">★</label>
+                                    <?php endfor; ?>
+                                </div>
+                                <input class="form-input" name="title" maxlength="150" placeholder="Headline (optional)" value="<?= e($myReview['title'] ?? '') ?>">
+                                <textarea class="form-textarea" name="body" minlength="10" maxlength="3000" required placeholder="How did the saree look, feel and drape?"><?= e($myReview['body'] ?? '') ?></textarea>
+                                <button class="btn btn-primary btn-block" type="submit"><?= $myReview ? 'Update review' : 'Submit review' ?></button>
+                            </form>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <?php if ($reviews): ?>
+                <div class="rv-list">
+                    <?php foreach ($reviews as $r): ?>
+                        <article class="rv-item">
+                            <div class="rv-head">
+                                <?= stars_html((float)$r['rating'], 'stars stars-sm') ?>
+                                <?php if (!empty($r['title'])): ?><b><?= e($r['title']) ?></b><?php endif; ?>
+                            </div>
+                            <p><?= nl2br(e($r['body'])) ?></p>
+                            <div class="rv-meta">
+                                <span><?= e($r['display_name']) ?></span>
+                                <span class="rv-verified">✓ Verified buyer</span>
+                                <span><?= e(date('d M Y', strtotime($r['created_at']))) ?></span>
+                            </div>
+                        </article>
+                    <?php endforeach; ?>
+                </div>
+                <?php endif; ?>
+            </div>
+        </section>
+
+        <!-- ============ You may also like ============ -->
+        <?php if ($similar): ?>
+        <section class="pd-section">
+            <div class="section-head-row">
+                <div><span class="lx-eyebrow">From the same collection</span><h2>You may also <em>like</em></h2></div>
+                <a class="link-more" href="<?= url('products/?category=' . rawurlencode($product['category_slug'] ?? '')) ?>">View all
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
+                </a>
+            </div>
+            <div class="pd-rail">
+                <?php foreach ($similar as $p) { include __DIR__ . '/../includes/product-card.php'; } ?>
+            </div>
+        </section>
+        <?php endif; ?>
+
+        <!-- Recently viewed (filled from this browser's history by commerce.js) -->
+        <section class="pd-section recent-block hide" data-recent data-current="<?= $id ?>">
+            <div class="section-head-row"><div><span class="lx-eyebrow">Pick up where you left off</span><h2>Recently viewed</h2></div><?php include __DIR__ . '/../includes/rail-nav.php'; ?></div>
+            <div class="recent-rail" data-recent-grid></div>
+        </section>
+    </div>
+</section>
+
+<!-- Purchase bar: always on phones; on desktop it slides in once the main buttons scroll away -->
+<div class="sticky-bar pd-bar<?= $out ? ' is-out' : '' ?>" data-pd-bar>
+    <img class="pb-thumb" src="<?= e($mainImg) ?>" alt="">
+    <div class="sb-price">
+        <span class="pb-name"><?= e($product['name']) ?></span>
+        <span class="amt"><?= money($product['selling_price']) ?></span>
+    </div>
+    <?php if ($out): ?>
+        <a class="btn btn-outline" href="#notify">Notify me</a>
+    <?php else: ?>
+        <button class="btn btn-outline pb-add" type="button" data-add-cart="<?= $id ?>"><?= $bag ?> Add to Bag</button>
+        <button class="btn btn-primary pb-buy" type="button" data-buy-now="<?= $id ?>">Buy Now</button>
+    <?php endif; ?>
+</div>
+
+<?php
+$wa_message = $waMsg;
+require_once __DIR__ . '/../includes/footer.php';
+?>

@@ -1,0 +1,1137 @@
+<?php
+/**
+ * AngResham — Shared helper functions
+ */
+
+if (!defined('ROOT_PATH')) {
+    // allow standalone include during testing
+    require_once __DIR__ . '/../config/config.php';
+}
+
+/* ---------------------------------------------------------------------------
+ * Output / URL helpers
+ * ------------------------------------------------------------------------- */
+
+/** Escape for safe HTML output. */
+function e($value): string {
+    return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
+}
+
+/** Build an absolute app URL from a relative path. */
+function url(string $path = ''): string {
+    return rtrim(BASE_URL, '/') . '/' . ltrim($path, '/');
+}
+
+/** Build an absolute URL into the /assets folder. */
+function asset(string $path = ''): string {
+    $path = ltrim($path, '/');
+    $url  = rtrim(BASE_URL, '/') . '/assets/' . $path;
+    // CSS / JS carry their change time, so browsers can cache them for long and still get updates at once.
+    if (preg_match('/\.(css|js)$/', $path) && is_file($f = ROOT_PATH . '/assets/' . $path)) {
+        $url .= '?v=' . filemtime($f);
+    }
+    return $url;
+}
+
+/**
+ * The store's identity for legal pages, invoices and the Contact page (Admin → Settings → Website).
+ * Empty values stay empty — the Launch checklist flags them.
+ */
+function business_info(): array {
+    $support = trim((string)get_setting('support_email', ''));
+    return [
+        'brand'       => get_setting('site_name', 'AngResham') ?: 'AngResham',
+        'legal_name'  => trim((string)get_setting('legal_business_name', '')),
+        'address'     => trim((string)get_setting('business_address', '')),
+        'phone'       => trim((string)get_setting('business_phone', '')),
+        'email'       => $support,
+        'gstin'       => trim((string)get_setting('gstin', '')),
+        'grievance'   => trim((string)get_setting('grievance_officer', '')),
+        'grievance_email' => trim((string)get_setting('grievance_email', '')) ?: $support,
+        'city'        => trim((string)get_setting('jurisdiction_city', '')),
+    ];
+}
+
+/** Add ?v=<file time> to a local CSS/JS URL built with url() (page-specific files outside /assets). */
+function with_version(string $u): string {
+    if (strpos($u, '?') !== false || !preg_match('/\.(css|js)$/', $u)) { return $u; }
+    $base = rtrim(BASE_URL, '/');
+    $rel  = ($base !== '' && strpos($u, $base . '/') === 0) ? substr($u, strlen($base) + 1) : null;
+    if ($rel !== null && is_file($f = ROOT_PATH . '/' . $rel)) { $u .= '?v=' . filemtime($f); }
+    return $u;
+}
+
+/** Format a money value for display, e.g. ₹ 2,499. */
+function money($amount): string {
+    return CURRENCY . ' ' . number_format((float)$amount, 0);
+}
+
+/** Get the shared PDO instance. */
+function db(): PDO {
+    global $pdo;
+    return $pdo;
+}
+
+/** Send a JSON response and stop. */
+function json_out($data, int $code = 200): void {
+    http_response_code($code);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($data);
+    exit;
+}
+
+/** Redirect helper. */
+function redirect(string $path): void {
+    header('Location: ' . (preg_match('#^https?://#', $path) ? $path : url($path)));
+    exit;
+}
+
+/* ---------------------------------------------------------------------------
+ * Settings
+ * ------------------------------------------------------------------------- */
+
+/** Read an active setting value (cached for the request). */
+function &settings_cache(): array {
+    static $cache = null;
+    if ($cache === null) {
+        $cache = [];
+        try {
+            $stmt = db()->query("SELECT setting_key, setting_value FROM settings WHERE status = 'active'");
+            foreach ($stmt as $row) {
+                $cache[$row['setting_key']] = $row['setting_value'];
+            }
+        } catch (Throwable $e) {
+            // settings table not ready yet — fall back to defaults
+        }
+    }
+    return $cache;
+}
+
+function get_setting(string $key, $default = null) {
+    $cache = &settings_cache();
+    return array_key_exists($key, $cache) ? $cache[$key] : $default;
+}
+
+/** Upsert a setting value; the request cache is updated too, so later reads see the new value. */
+function set_setting(string $key, string $value, string $type = 'text', string $group = 'general'): void {
+    $stmt = db()->prepare(
+        "INSERT INTO settings (setting_key, setting_value, setting_type, group_name, status)
+         VALUES (?, ?, ?, ?, 'active')
+         ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)"
+    );
+    $stmt->execute([$key, $value, $type, $group]);
+    $cache = &settings_cache();
+    $cache[$key] = $value;
+}
+
+/* ---------------------------------------------------------------------------
+ * Pricing
+ * ------------------------------------------------------------------------- */
+
+/** Whole-number discount percentage between MRP and selling price. */
+function discount_pct($mrp, $selling): int {
+    $mrp = (float)$mrp;
+    $selling = (float)$selling;
+    if ($mrp <= 0 || $selling >= $mrp) {
+        return 0;
+    }
+    return (int)round((($mrp - $selling) / $mrp) * 100);
+}
+
+/* ---------------------------------------------------------------------------
+ * Images
+ * ------------------------------------------------------------------------- */
+
+/**
+ * Resolve a product/banner image URL.
+ * Accepts absolute http(s) URLs, app-relative paths, or empty (placeholder).
+ */
+function image_url(?string $path, string $fallbackName = 'AngResham', int $seed = 0): string {
+    $path = trim((string)$path);
+    if ($path === '') {
+        return url('assets/images/placeholder.php?c=' . $seed . '&name=' . rawurlencode($fallbackName));
+    }
+    if (preg_match('#^https?://#', $path)) {
+        return $path;
+    }
+    return url(image_rel_path($path));
+}
+
+/**
+ * A stored image reference as a site-relative path ("assets/…"). Older order rows saved the
+ * display URL ("/AngResham/assets/…"); strip the site folder so it isn't added twice.
+ */
+function image_rel_path(?string $path): string {
+    $path = trim((string)$path);
+    if ($path === '' || preg_match('#^(https?:)?//#i', $path)) { return $path; }
+    $base = rtrim(BASE_URL, '/');
+    if ($base !== '' && str_starts_with($path, $base . '/')) { $path = substr($path, strlen($base)); }
+    return ltrim($path, '/');
+}
+
+/* ---------------------------------------------------------------------------
+ * Auth (storefront users)
+ * ------------------------------------------------------------------------- */
+
+function is_logged_in(): bool {
+    return !empty($_SESSION['user_id']);
+}
+
+function current_user(): ?array {
+    if (!is_logged_in()) {
+        return null;
+    }
+    static $user = false;
+    if ($user === false) {
+        $stmt = db()->prepare("SELECT * FROM users WHERE id = ? AND status = 'active' LIMIT 1");
+        $stmt->execute([$_SESSION['user_id']]);
+        $user = $stmt->fetch() ?: null;
+    }
+    return $user;
+}
+
+function is_admin(): bool {
+    return !empty($_SESSION['admin_id']);
+}
+
+/* ---------------------------------------------------------------------------
+ * Cart / Wishlist counts (server-side, for logged-in users)
+ * Guests are counted client-side from localStorage.
+ * ------------------------------------------------------------------------- */
+
+function cart_count(): int {
+    if (!is_logged_in()) {
+        return 0;
+    }
+    $stmt = db()->prepare("SELECT COALESCE(SUM(quantity),0) FROM cart WHERE user_id = ? AND status = 'active'");
+    $stmt->execute([$_SESSION['user_id']]);
+    return (int)$stmt->fetchColumn();
+}
+
+function wishlist_count(): int {
+    if (!is_logged_in()) {
+        return 0;
+    }
+    $stmt = db()->prepare("SELECT COUNT(*) FROM wishlist WHERE user_id = ?");
+    $stmt->execute([$_SESSION['user_id']]);
+    return (int)$stmt->fetchColumn();
+}
+
+/* ---------------------------------------------------------------------------
+ * WhatsApp
+ * ------------------------------------------------------------------------- */
+
+function whatsapp_number(): string {
+    $n = preg_replace('/\D/', '', (string)get_setting('whatsapp_number', '9999999999'));
+    if (strlen($n) === 10) {
+        $n = '91' . $n; // default India country code
+    }
+    return $n;
+}
+
+/** WhatsApp chat URL. Until a real number is set in Settings, points to the Contact page instead of a dead chat. */
+function whatsapp_link(string $message): string {
+    if (!whatsapp_configured()) { return url('legal/contact.php'); }
+    return 'https://wa.me/' . whatsapp_number() . '?text=' . rawurlencode($message);
+}
+
+/**
+ * A "get help" link: WhatsApp when configured, otherwise the Contact page with an honest label.
+ * $icon is trusted SVG markup shown only on the WhatsApp version.
+ */
+function wa_help_link(string $message, string $label, string $class = '', string $fallbackLabel = 'Contact us', string $icon = '', string $style = ''): string {
+    $styleAttr = $style !== '' ? ' style="' . e($style) . '"' : '';
+    if (whatsapp_configured()) {
+        return '<a class="' . e($class) . '" href="' . e(whatsapp_link($message)) . '" target="_blank" rel="noopener"' . $styleAttr . '>' . $icon . e($label) . '</a>';
+    }
+    $class = trim(str_replace('btn-wa', 'btn-outline', $class));
+    return '<a class="' . e($class) . '" href="' . e(url('legal/contact.php')) . '"' . $styleAttr . '>' . e($fallbackLabel) . '</a>';
+}
+
+/* ---------------------------------------------------------------------------
+ * Products
+ * ------------------------------------------------------------------------- */
+
+/** Standard product SELECT with the primary image joined in. */
+function product_select_base(): string {
+    return "SELECT p.*, c.name AS category_name, c.slug AS category_slug,
+                   COALESCE(
+                       (SELECT pi.image_url FROM product_images pi
+                         WHERE pi.product_id = p.id AND pi.is_primary = 1 AND pi.status='active'
+                         ORDER BY pi.sort_order LIMIT 1),
+                       (SELECT pi.image_url FROM product_images pi
+                         WHERE pi.product_id = p.id AND pi.status='active'
+                         ORDER BY pi.sort_order LIMIT 1)
+                   ) AS primary_image,
+                   (SELECT pi.image_url FROM product_images pi
+                     WHERE pi.product_id = p.id AND pi.is_primary = 0 AND pi.status='active'
+                     ORDER BY pi.sort_order, pi.id LIMIT 1) AS hover_image,
+                   (SELECT ROUND(AVG(r.rating), 1) FROM product_reviews r WHERE r.product_id = p.id AND r.status = 'approved') AS avg_rating,
+                   (SELECT COUNT(*) FROM product_reviews r WHERE r.product_id = p.id AND r.status = 'approved') AS review_count
+            FROM products p
+            LEFT JOIN categories c ON c.id = p.category_id";
+}
+
+/** Fetch products by a list of ids, preserving the given order. */
+function products_by_ids(array $ids): array {
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+    if (!$ids) { return []; }
+    $in   = implode(',', array_fill(0, count($ids), '?'));
+    $rows = fetch_products("WHERE p.id IN ($in)", $ids);
+    $map  = [];
+    foreach ($rows as $r) { $map[(int)$r['id']] = $r; }
+    $out = [];
+    foreach ($ids as $id) { if (isset($map[$id])) { $out[] = $map[$id]; } }
+    return $out;
+}
+
+/** Fetch products with a custom WHERE/ORDER tail. */
+function fetch_products(string $tail = "WHERE p.status='active' ORDER BY p.created_at DESC", array $params = [], int $limit = 0, int $offset = 0): array {
+    $sql = product_select_base() . ' ' . $tail;
+    if ($limit > 0) {
+        $sql .= ' LIMIT ' . (int)$limit . ($offset > 0 ? ' OFFSET ' . (int)$offset : '');
+    }
+    $stmt = db()->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->fetchAll();
+}
+
+/**
+ * Build a WHERE/ORDER tail + params from listing filter inputs ($_GET-style).
+ * Recognised keys: category (slug), fabric, color, occasion, min, max, sort.
+ * Out-of-stock products are included so the card can show the badge.
+ */
+/** Products shown per "page" on the listing (more arrive via "Load more"). */
+const PRODUCTS_PER_PAGE = 24;
+
+/** Total rows a build_products_filter() tail would return (ORDER BY is ignored). */
+function count_products(string $tail, array $params = []): int {
+    $where = preg_replace('/\s+ORDER\s+BY\s+.*$/is', '', $tail);
+    $stmt  = db()->prepare("SELECT COUNT(*) FROM products p LEFT JOIN categories c ON c.id = p.category_id " . $where);
+    $stmt->execute($params);
+    return (int)$stmt->fetchColumn();
+}
+
+function build_products_filter(array $g): array {
+    $where  = ["p.status IN ('active','out_of_stock')"];
+    $params = [];
+
+    if (!empty($g['category'])) { $where[] = 'c.slug = ?';   $params[] = trim($g['category']); }
+    if (!empty($g['fabric']))   { $where[] = 'p.fabric = ?'; $params[] = trim($g['fabric']); }
+    if (!empty($g['color']))    { $where[] = 'p.color = ?';  $params[] = trim($g['color']); }
+    if (!empty($g['occasion'])) { $where[] = 'p.occasion = ?'; $params[] = trim($g['occasion']); }
+    if (isset($g['min']) && $g['min'] !== '') { $where[] = 'p.selling_price >= ?'; $params[] = (float)$g['min']; }
+    if (isset($g['max']) && $g['max'] !== '') { $where[] = 'p.selling_price <= ?'; $params[] = (float)$g['max']; }
+
+    switch ($g['sort'] ?? 'latest') {
+        case 'price_low':  $order = 'p.selling_price ASC';  break;
+        case 'price_high': $order = 'p.selling_price DESC'; break;
+        case 'best':       $order = 'p.is_featured DESC, p.updated_at DESC'; break;
+        default:           $order = 'p.created_at DESC, p.id DESC';
+    }
+    return ['WHERE ' . implode(' AND ', $where) . ' ORDER BY ' . $order, $params];
+}
+
+/**
+ * Keyword search across name, color, fabric, occasion, short description and
+ * category — plus natural price phrases like "under 2000" / "above 5000".
+ */
+function search_products(string $q): array {
+    $q = trim($q);
+    if ($q === '') { return []; }
+
+    $priceMax = null;
+    $priceMin = null;
+    if (preg_match('/(under|below|less than|upto|up to)\s*(?:₹\s*)?(\d{2,7})/iu', $q, $m)) {
+        $priceMax = (float)$m[2];
+        $q = trim(str_replace($m[0], '', $q));
+    } elseif (preg_match('/(above|over|more than)\s*(?:₹\s*)?(\d{2,7})/iu', $q, $m)) {
+        $priceMin = (float)$m[2];
+        $q = trim(str_replace($m[0], '', $q));
+    }
+
+    $where  = ["p.status IN ('active','out_of_stock')"];
+    $params = [];
+
+    if ($q !== '') {
+        $like   = '%' . $q . '%';
+        $fields = ['p.name', 'p.color', 'p.fabric', 'p.occasion', 'p.short_description', 'c.name'];
+        $parts  = [];
+        foreach ($fields as $f) { $parts[] = "$f LIKE ?"; $params[] = $like; }
+        $where[] = '(' . implode(' OR ', $parts) . ')';
+    }
+    if ($priceMax !== null) { $where[] = 'p.selling_price <= ?'; $params[] = $priceMax; }
+    if ($priceMin !== null) { $where[] = 'p.selling_price >= ?'; $params[] = $priceMin; }
+
+    $tail = 'WHERE ' . implode(' AND ', $where) . ' ORDER BY p.is_featured DESC, p.created_at DESC';
+    return fetch_products($tail, $params);
+}
+
+/** Distinct non-empty values of a product column (for filter dropdowns). */
+function product_distinct(string $column): array {
+    $allowed = ['fabric', 'color', 'occasion'];
+    if (!in_array($column, $allowed, true)) { return []; }
+    $sql = "SELECT DISTINCT $column AS v FROM products
+            WHERE $column IS NOT NULL AND $column <> '' AND status IN ('active','out_of_stock')
+            ORDER BY $column";
+    return db()->query($sql)->fetchAll(PDO::FETCH_COLUMN);
+}
+
+/**
+ * Real star rating from approved customer reviews: ['stars' => float, 'count' => int].
+ * count = 0 means "no reviews yet" — callers should then show no stars at all.
+ * Uses the avg_rating / review_count columns from product_select_base() when present.
+ */
+function product_rating($p): array {
+    if (is_array($p) && array_key_exists('review_count', $p)) {
+        return ['stars' => round((float)($p['avg_rating'] ?? 0), 1), 'count' => (int)$p['review_count']];
+    }
+    $id   = (int)(is_array($p) ? ($p['id'] ?? 0) : $p);
+    $stmt = db()->prepare("SELECT ROUND(AVG(rating), 1), COUNT(*) FROM product_reviews WHERE product_id = ? AND status = 'approved'");
+    $stmt->execute([$id]);
+    [$avg, $count] = $stmt->fetch(PDO::FETCH_NUM) ?: [0, 0];
+    return ['stars' => round((float)$avg, 1), 'count' => (int)$count];
+}
+
+/** Star glyphs for a rating (full / half / empty), as inline SVG. */
+function stars_html(float $rating, string $class = 'stars'): string {
+    $out = '<span class="' . e($class) . '" aria-label="' . number_format($rating, 1) . ' out of 5">';
+    $whole = (int)round($rating);
+    for ($i = 1; $i <= 5; $i++) {
+        $out .= '<svg viewBox="0 0 24 24" class="st ' . ($i <= $whole ? 'st-full' : 'st-empty') . '" aria-hidden="true">'
+              . '<path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>';
+    }
+    return $out . '</span>';
+}
+
+/** True when a product was created within the last $days days (for the "New" badge). */
+function product_is_new($p, int $days = 30): bool {
+    $created = is_array($p) ? ($p['created_at'] ?? '') : '';
+    if ($created === '' || $created === null) { return false; }
+    $ts = strtotime((string)$created);
+    return $ts !== false && $ts >= time() - $days * 86400;
+}
+
+/* ---------------------------------------------------------------------------
+ * Cart calculation (server-authoritative — never trust client totals)
+ * ------------------------------------------------------------------------- */
+
+/**
+ * @param array $pairs  [product_id => quantity]
+ * @return array { items[], subtotal, discount, payable, shipping, total, count, free_above }
+ *   subtotal = Σ MRP·qty, discount = Σ (MRP−price)·qty, payable = Σ price·qty.
+ *   Quantities are capped at available stock; out-of-stock lines contribute 0.
+ */
+function compute_cart(array $pairs): array {
+    $ids      = array_keys($pairs);
+    $products = products_by_ids($ids);
+
+    $items = [];
+    $mrpTotal = 0.0; $sellTotal = 0.0; $count = 0;
+
+    foreach ($products as $p) {
+        $pid   = (int)$p['id'];
+        $qty   = max(1, (int)($pairs[$pid] ?? 1));
+        $stock = (int)$p['stock_quantity'];
+        $out   = ($p['status'] === 'out_of_stock') || $stock <= 0;
+
+        $warn = null; $eff = $qty;
+        if ($out)              { $eff = 0; $warn = 'Out of stock'; }
+        elseif ($qty > $stock) { $eff = $stock; $warn = 'Only ' . $stock . ' in stock'; }
+
+        $mrpTotal  += (float)$p['mrp'] * $eff;
+        $sellTotal += (float)$p['selling_price'] * $eff;
+        $count     += $eff;
+
+        $items[] = [
+            'id'            => $pid,
+            'name'          => $p['name'],
+            'slug'          => $p['slug'],
+            'sku'           => $p['sku'],
+            'color'         => $p['color'] ?? '',
+            'fabric'        => $p['fabric'] ?? '',
+            'image'         => image_url($p['primary_image'] ?? '', $p['name'], $pid),
+            'image_path'    => image_rel_path($p['primary_image'] ?? ''),   // what orders store (site-relative)
+            'mrp'           => (float)$p['mrp'],
+            'selling_price' => (float)$p['selling_price'],
+            'qty'           => $qty,
+            'eff_qty'       => $eff,
+            'stock'         => $stock,
+            'out'           => $out,
+            'warn'          => $warn,
+            'line_total'    => (float)$p['selling_price'] * $eff,
+        ];
+    }
+
+    $freeAbove  = (int)get_setting('free_shipping_above', 1499);
+    $shipCharge = (int)get_setting('shipping_charge', 79);
+
+    $subtotal = $mrpTotal;
+    $discount = $mrpTotal - $sellTotal;
+    $payable  = $sellTotal;
+    $shipping = ($payable <= 0 || $payable >= $freeAbove) ? 0 : $shipCharge;
+    $total    = $payable + $shipping;
+
+    return [
+        'items' => $items, 'subtotal' => $subtotal, 'discount' => $discount,
+        'payable' => $payable, 'shipping' => $shipping, 'total' => $total,
+        'count' => $count, 'free_above' => $freeAbove,
+    ];
+}
+
+/** Current user's cart as [product_id => qty] from the DB (logged-in only). */
+function db_cart_pairs(): array {
+    if (!is_logged_in()) { return []; }
+    $stmt = db()->prepare("SELECT product_id, quantity FROM cart WHERE user_id = ? AND status = 'active'");
+    $stmt->execute([$_SESSION['user_id']]);
+    $pairs = [];
+    foreach ($stmt as $r) { $pairs[(int)$r['product_id']] = (int)$r['quantity']; }
+    return $pairs;
+}
+
+/** Parse a guest cart JSON string ([{id,qty}]) into [product_id => qty]. */
+function parse_guest_cart(?string $json): array {
+    $arr = json_decode((string)$json, true);
+    if (!is_array($arr)) { return []; }
+    $pairs = [];
+    foreach ($arr as $it) {
+        $id = (int)($it['id'] ?? 0);
+        if ($id > 0) { $pairs[$id] = max(1, (int)($it['qty'] ?? 1)); }
+    }
+    return $pairs;
+}
+
+/* ---------------------------------------------------------------------------
+ * Orders / checkout helpers
+ * ------------------------------------------------------------------------- */
+
+/** Slugify a string and guarantee uniqueness within a table column. */
+function slugify(string $text): string {
+    $text = strtolower(trim($text));
+    $text = preg_replace('/[^a-z0-9]+/', '-', $text);
+    $text = trim($text, '-');
+    return $text !== '' ? $text : 'item';
+}
+
+function unique_slug(string $base, string $table, ?int $ignoreId = null): string {
+    $base = slugify($base);
+    $slug = $base; $n = 1;
+    while (true) {
+        $sql = "SELECT id FROM {$table} WHERE slug = ?" . ($ignoreId ? " AND id <> " . (int)$ignoreId : '') . " LIMIT 1";
+        $stmt = db()->prepare($sql);
+        $stmt->execute([$slug]);
+        if (!$stmt->fetchColumn()) { return $slug; }
+        $slug = $base . '-' . (++$n);
+    }
+}
+
+/**
+ * Handle multiple product image uploads. Moves valid images into
+ * /assets/uploads/products and inserts product_images rows.
+ * @param array $files  $_FILES['images'] style array
+ * @param int   $primaryIndex which uploaded file is the primary image
+ */
+/**
+ * Delete an uploaded product photo — unless a past order still shows it (order history, invoices and the
+ * admin order page keep the photo of what was bought). Returns true when the file was removed.
+ */
+function delete_product_photo(?string $rel): bool {
+    $rel = (string)$rel;
+    if (strpos($rel, 'assets/uploads/products/') !== 0 || !is_file(ROOT_PATH . '/' . $rel)) { return false; }
+    $s = db()->prepare("SELECT 1 FROM order_items WHERE product_image = ? OR product_image LIKE ? LIMIT 1");
+    $s->execute([$rel, '%/' . $rel]);
+    if ($s->fetchColumn()) { return false; }      // kept for order history
+    return @unlink(ROOT_PATH . '/' . $rel);
+}
+
+/**
+ * Uploaded files nothing points to any more (left behind by failed uploads or old tests).
+ * Returns [list of relative paths, total bytes].
+ */
+function unused_uploads(): array {
+    $used = [];
+    $q = "SELECT image_url FROM product_images UNION SELECT product_image FROM order_items WHERE product_image IS NOT NULL
+          UNION SELECT image_url FROM categories WHERE image_url IS NOT NULL UNION SELECT image_url FROM banners WHERE image_url IS NOT NULL";
+    foreach (db()->query($q)->fetchAll(PDO::FETCH_COLUMN) as $u) { $used[image_rel_path((string)$u)] = true; }
+    $files = []; $bytes = 0;
+    foreach (['products', 'categories', 'banners'] as $dir) {
+        foreach (glob(ROOT_PATH . '/assets/uploads/' . $dir . '/*') ?: [] as $f) {
+            if (!is_file($f) || str_starts_with(basename($f), '.')) { continue; }
+            $rel = 'assets/uploads/' . $dir . '/' . basename($f);
+            if (!isset($used[$rel]) && filemtime($f) < time() - 3600) { $files[] = $rel; $bytes += filesize($f); }   // skip uploads still in progress
+        }
+    }
+    return [$files, $bytes];
+}
+
+/** Total size of a folder in bytes. */
+function folder_bytes(string $dir): int {
+    $t = 0;
+    if (!is_dir($dir)) { return 0; }
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS)) as $f) { $t += $f->getSize(); }
+    return $t;
+}
+
+/**
+ * Photo compression presets (Admin → Settings → Website → Photo compression).
+ * The admin's browser compresses with the same numbers before uploading (assets/js/admin.js),
+ * and the server compresses again if a photo still arrives big (old browser, JS off).
+ */
+function image_presets(): array {
+    return [
+        'tiny'     => ['max' => 1200, 'q' => 60, 'label' => 'Maximum saving',          'hint' => 'about 50–120 KB a photo — smallest files, slightly softer when zoomed'],
+        'small'    => ['max' => 1400, 'q' => 70, 'label' => 'Small (recommended)',     'hint' => 'about 80–200 KB a photo — sharp on phones and laptops'],
+        'balanced' => ['max' => 1800, 'q' => 80, 'label' => 'Balanced',                'hint' => 'about 150–350 KB a photo — crisper zoom'],
+        'high'     => ['max' => 2400, 'q' => 88, 'label' => 'High quality',            'hint' => 'about 300–700 KB a photo — biggest files'],
+    ];
+}
+/** Longest side for photos that are always shown small / full-width, whatever the preset. */
+const PHOTO_MAX_CATEGORY = 700;    // ~150 px circles on the homepage and menu
+const PHOTO_MAX_BANNER   = 1920;   // full-width hero slides
+
+function image_preset(): array {
+    $p = image_presets();
+    $k = (string)get_setting('image_compression', 'small');
+    if (!isset($p[$k])) { $k = 'small'; }
+    return ['max' => $p[$k]['max'], 'q' => $p[$k]['q'], 'key' => $k];
+}
+
+/**
+ * Compress an uploaded photo: turn it upright, shrink it to the preset size, save it as WebP
+ * (much smaller than JPG/PNG) and drop hidden camera data (EXIF, including GPS location).
+ * $max overrides the preset's longest side (e.g. small category circles). Needs PHP's GD extension;
+ * without it the file is kept as is. Returns the final file path (the extension may change to .webp).
+ */
+/** Is there (or can we make) enough memory to open a photo of $pixels pixels with GD? */
+function image_memory_ok(int $pixels): bool {
+    $toBytes = function (string $v): int {
+        $v = trim($v); if ($v === '' || $v === '-1') { return -1; }
+        $n = (int)$v; $u = strtolower(substr($v, -1));
+        return $u === 'g' ? $n << 30 : ($u === 'm' ? $n << 20 : ($u === 'k' ? $n << 10 : $n));
+    };
+    $need = (int)($pixels * 5.2) + 24 * 1048576 + memory_get_usage();   // the photo + the smaller copy + headroom
+    if ($need > 1024 * 1048576) { return false; }                        // > ~190 megapixels: not worth the risk
+    $limit = $toBytes((string)ini_get('memory_limit'));
+    if ($limit === -1 || $limit >= $need) { return true; }
+    @ini_set('memory_limit', (string)max($need, 256 * 1048576));          // most hosts allow raising it
+    $limit = $toBytes((string)ini_get('memory_limit'));
+    return $limit === -1 || $limit >= $need;
+}
+
+function optimize_uploaded_image(string $file, string $mime, int $max = 0): string {
+    if (!function_exists('imagecreatetruecolor') || !is_file($file)) { return $file; }
+    $preset = image_preset();
+    $max = $max > 0 ? $max : $preset['max'];
+    try {
+        $info = @getimagesize($file);
+        if (!$info) { return $file; }
+        [$w, $h] = $info;
+        // Already a small, compact WebP (the admin's browser compressed it) — don't re-encode and lose detail.
+        if ($mime === 'image/webp' && max($w, $h) <= $max && filesize($file) <= 450 * 1024) { return $file; }
+
+        // Opening a photo takes ~5 bytes per pixel (a 48-megapixel phone photo ≈ 240 MB). Running out of
+        // memory is a fatal error that can't be caught, so make room first — or keep the file as it is.
+        if (!image_memory_ok($w * $h)) { return $file; }
+
+        $src = match ($mime) {
+            'image/jpeg' => function_exists('imagecreatefromjpeg') ? @imagecreatefromjpeg($file) : false,
+            'image/png'  => function_exists('imagecreatefrompng') ? @imagecreatefrompng($file) : false,
+            'image/webp' => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($file) : false,
+            default      => false,
+        };
+        if (!$src) { return $file; }
+        $w = imagesx($src); $h = imagesy($src);
+        $scale = min(1, $max / max($w, $h));
+        $nw = max(1, (int)round($w * $scale)); $nh = max(1, (int)round($h * $scale));
+        $dst = imagecreatetruecolor($nw, $nh);
+        imagealphablending($dst, false); imagesavealpha($dst, true);
+        imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+        $src = null;   // free the big original straight away
+        // Phone photos are often stored sideways with an "orientation" flag — turn them upright
+        // (after shrinking, so the rotation is cheap).
+        if ($mime === 'image/jpeg' && function_exists('exif_read_data')) {
+            $o = (int)(@exif_read_data($file)['Orientation'] ?? 1);
+            $deg = [3 => 180, 6 => -90, 8 => 90][$o] ?? 0;
+            if ($deg) { $r = imagerotate($dst, $deg, 0); if ($r) { $dst = $r; } }
+        }
+
+        $canWebp = function_exists('imagewebp');
+        $out = $canWebp ? preg_replace('/\.(jpe?g|png|webp)$/i', '', $file) . '.webp' : $file;
+        $tmp = $out . '.tmp';
+        $ok = $canWebp ? imagewebp($dst, $tmp, (int)$preset['q'])
+                       : ($mime === 'image/png' ? imagepng($dst, $tmp, 9) : imagejpeg($dst, $tmp, (int)$preset['q'] + 8));
+        if (!$ok || !is_file($tmp)) { @unlink($tmp); return $file; }
+        // Keep whichever is smaller (a tiny original can beat a re-encode)
+        if (filesize($tmp) >= filesize($file) && $scale >= 1) { @unlink($tmp); return $file; }
+        rename($tmp, $out);
+        if ($out !== $file) { @unlink($file); }
+        return $out;
+    } catch (Throwable $e) {
+        return $file;   // keep the original if anything goes wrong
+    }
+}
+
+/**
+ * Re-compress photos that were uploaded before compression existed (or at a higher preset).
+ * Converts them to WebP and updates every place that points to them. Returns [files, bytes saved].
+ */
+function recompress_existing_uploads(int $limit = 150): array {
+    if (!function_exists('imagewebp')) { return [0, 0]; }
+    @set_time_limit(300);
+    $done = 0; $saved = 0;
+    $maxFor = ['products' => 0, 'categories' => PHOTO_MAX_CATEGORY, 'banners' => PHOTO_MAX_BANNER];
+    foreach ($maxFor as $dir => $max) {
+        foreach (glob(ROOT_PATH . '/assets/uploads/' . $dir . '/*.{jpg,jpeg,png,JPG,JPEG,PNG}', GLOB_BRACE) ?: [] as $abs) {
+            if ($done >= $limit) { break 2; }
+            $mime = function_exists('mime_content_type') ? (string)mime_content_type($abs) : '';
+            if (!in_array($mime, ['image/jpeg', 'image/png'], true)) { continue; }
+            if (is_file(preg_replace('/\.[^.]+$/', '', $abs) . '.webp')) { continue; }   // a WebP of the same name exists — don't overwrite it
+            $before = filesize($abs);
+            $oldRel = 'assets/uploads/' . $dir . '/' . basename($abs);
+            $newAbs = optimize_uploaded_image($abs, $mime, $max);
+            if ($newAbs === $abs) { continue; }
+            $newRel = 'assets/uploads/' . $dir . '/' . basename($newAbs);
+            foreach (['product_images' => 'image_url', 'order_items' => 'product_image', 'categories' => 'image_url', 'banners' => 'image_url'] as $t => $col) {
+                db()->prepare("UPDATE $t SET $col = ? WHERE $col = ? OR $col LIKE ?")->execute([$newRel, $oldRel, '%/' . $oldRel]);
+            }
+            $saved += max(0, $before - (int)filesize($newAbs));
+            $done++;
+        }
+    }
+    return [$done, $saved];
+}
+
+/**
+ * Save uploaded product photos. $primaryIndex = which new file becomes the main photo
+ * (-1 = keep the current main photo). Files that are too big / not images are skipped and
+ * listed in $skipped so the admin can be told.
+ */
+function save_product_images(int $productId, array $files, int $primaryIndex = 0, int $startOrder = 0, ?array &$skipped = null): int {
+    $skipped = [];
+    if (empty($files['name']) || !is_array($files['name'])) { return 0; }
+    $dir = ROOT_PATH . '/assets/uploads/products';
+    if (!is_dir($dir)) { @mkdir($dir, 0775, true); }
+
+    $allowed = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif'];
+    $saved = 0;
+    $count = count($files['name']);
+    $ins = db()->prepare("INSERT INTO product_images (product_id, image_url, alt_text, is_primary, sort_order) VALUES (?, ?, ?, ?, ?)");
+    if ($primaryIndex >= 0) {
+        // a new main photo was chosen — the old one steps down
+        $hasValid = false;
+        for ($i = 0; $i < $count; $i++) { if (($files['error'][$i] ?? 1) === UPLOAD_ERR_OK) { $hasValid = true; break; } }
+        if ($hasValid) { db()->prepare("UPDATE product_images SET is_primary = 0 WHERE product_id = ?")->execute([$productId]); }
+    }
+
+    for ($i = 0; $i < $count; $i++) {
+        $err   = $files['error'][$i] ?? UPLOAD_ERR_NO_FILE;
+        $label = (string)($files['name'][$i] ?? 'file');
+        if ($err === UPLOAD_ERR_NO_FILE) { continue; }
+        if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE || ($files['size'][$i] ?? 0) > 20 * 1024 * 1024) { $skipped[] = "$label (over 20 MB)"; continue; }
+        if ($err !== UPLOAD_ERR_OK) { $skipped[] = "$label (upload failed)"; continue; }
+        $tmp  = $files['tmp_name'][$i];
+        $mime = function_exists('mime_content_type') ? mime_content_type($tmp) : ($files['type'][$i] ?? '');
+        if (!isset($allowed[$mime])) { $skipped[] = "$label (not a JPG, PNG, WEBP or GIF)"; continue; }
+        $ext  = $allowed[$mime];
+        $name = 'p' . $productId . '_' . bin2hex(random_bytes(5)) . '.' . $ext;
+        if (@move_uploaded_file($tmp, $dir . '/' . $name)) {
+            // compress: web size, WebP, no GPS / camera data (the file name may change to .webp)
+            $name = basename(optimize_uploaded_image($dir . '/' . $name, $mime));
+            $rel = 'assets/uploads/products/' . $name;
+            $ins->execute([$productId, $rel, null, $i === $primaryIndex ? 1 : 0, $startOrder + $i]);
+            $saved++;
+        } else {
+            $skipped[] = "$label (could not be saved)";
+        }
+    }
+    // Ensure at least one primary exists
+    $hasPrimary = (int)db()->query("SELECT COUNT(*) FROM product_images WHERE product_id = {$productId} AND is_primary = 1")->fetchColumn();
+    if (!$hasPrimary) {
+        db()->query("UPDATE product_images SET is_primary = 1 WHERE product_id = {$productId} ORDER BY sort_order LIMIT 1");
+    }
+    return $saved;
+}
+
+/** Generate a unique, human-friendly order number, e.g. AR250616-7K3QF. */
+function generate_order_number(): string {
+    for ($i = 0; $i < 6; $i++) {
+        $candidate = 'AR' . date('ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(4)), 0, 5));
+        $stmt = db()->prepare("SELECT 1 FROM orders WHERE order_number = ? LIMIT 1");
+        $stmt->execute([$candidate]);
+        if (!$stmt->fetchColumn()) { return $candidate; }
+    }
+    return 'AR' . date('ymdHis');
+}
+
+/**
+ * Find an existing user by phone (or email), else create a lightweight guest
+ * account. Returns the user id. Updates name/email when better data arrives.
+ */
+function find_or_create_user(string $name, string $phone, string $email = ''): int {
+    if (is_logged_in()) { return (int)$_SESSION['user_id']; }
+
+    $phone = preg_replace('/\D/', '', $phone);
+    $email = strtolower(trim($email));
+
+    $stmt = db()->prepare("SELECT id, email, password_hash FROM users WHERE phone = ? LIMIT 1");
+    $stmt->execute([$phone]);
+    $row = $stmt->fetch();
+
+    if (!$row && $email !== '') {
+        $stmt = db()->prepare("SELECT id, email, password_hash FROM users WHERE email = ? LIMIT 1");
+        $stmt->execute([$email]);
+        $row = $stmt->fetch();
+    }
+
+    if ($row) {
+        // A registered (password) account is never written to by a guest checkout — the owner must log in.
+        if (!empty($row['password_hash'])) {
+            throw new AccountExistsException('This phone number or email belongs to an AngResham account. Please log in to place your order.');
+        }
+        // Earlier guest record: refresh the name; only fill in an email if it has none and nobody else uses it.
+        $setEmail = null;
+        if ($email !== '' && empty($row['email'])) {
+            $chk = db()->prepare("SELECT 1 FROM users WHERE email = ? AND id <> ? LIMIT 1");
+            $chk->execute([$email, $row['id']]);
+            if (!$chk->fetchColumn()) { $setEmail = $email; }
+        }
+        db()->prepare("UPDATE users SET full_name = ?, email = COALESCE(?, email) WHERE id = ?")
+            ->execute([$name, $setEmail, $row['id']]);
+        return (int)$row['id'];
+    }
+
+    $ins = db()->prepare("INSERT INTO users (full_name, phone, email, status) VALUES (?, ?, ?, 'active')");
+    $ins->execute([$name, $phone, $email !== '' ? $email : null]);
+    return (int)db()->lastInsertId();
+}
+
+/** Reduce product stock for every line in an order (idempotent guard via flag). */
+function reduce_stock_for_order(int $orderId): void {
+    $stmt = db()->prepare("SELECT product_id, quantity FROM order_items WHERE order_id = ? AND product_id IS NOT NULL");
+    $stmt->execute([$orderId]);
+    $upd = db()->prepare(
+        "UPDATE products
+            SET status = IF(stock_quantity - ? <= 0 AND status = 'active', 'out_of_stock', status),   -- before stock changes: MySQL applies SET left to right
+                stock_quantity = GREATEST(stock_quantity - ?, 0)
+          WHERE id = ?"
+    );
+    foreach ($stmt as $row) {
+        $upd->execute([(int)$row['quantity'], (int)$row['quantity'], (int)$row['product_id']]);
+    }
+}
+
+/**
+ * Build the tracking timeline steps for an order + shipment status.
+ * Returns [['label'=>..., 'done'=>bool, 'current'=>bool], ...].
+ */
+function order_timeline(string $orderStatus, string $shipmentStatus = 'pending', string $paymentStatus = 'unpaid'): array {
+    $rank = ['pending'=>0,'pickup_scheduled'=>1,'picked_up'=>2,'in_transit'=>3,'out_for_delivery'=>4,'delivered'=>5];
+    $sr   = $rank[$shipmentStatus] ?? 0;
+    $confirmed = in_array($orderStatus, ['confirmed','processing','shipped','delivered'], true) || $paymentStatus === 'paid';
+    $delivered = $orderStatus === 'delivered' || $sr >= 5;
+
+    $steps = [
+        ['label' => 'Order Placed',     'done' => true],
+        ['label' => 'Order Confirmed',  'done' => $confirmed],
+        ['label' => 'Packed',           'done' => in_array($orderStatus, ['processing','shipped','delivered'], true) || $sr >= 1],
+        ['label' => 'Pickup Scheduled', 'done' => $sr >= 1],
+        ['label' => 'Shipped',          'done' => $sr >= 2 || in_array($orderStatus, ['shipped','delivered'], true)],
+        ['label' => 'In Transit',       'done' => $sr >= 3],
+        ['label' => 'Out for Delivery', 'done' => $sr >= 4],
+        ['label' => 'Delivered',        'done' => $delivered],
+    ];
+
+    $lastDone = -1;
+    foreach ($steps as $i => $s) { if ($s['done']) { $lastDone = $i; } }
+    foreach ($steps as $i => &$s) { $s['current'] = ($i === $lastDone); }
+    unset($s);
+    return $steps;
+}
+
+/** Human label + css class for an order status. */
+/** Days after delivery during which a customer may request a return (Settings → "return_days", default 7). */
+function return_window_days(): int {
+    return max(0, (int)get_setting('return_days', 7));
+}
+
+function return_reasons(): array {
+    return ['Damaged or defective', 'Wrong item received', 'Not as described / pictured', 'Colour looks different', 'Quality not as expected', 'Other'];
+}
+
+function return_status_label(string $status): array {
+    $map = [
+        'requested'  => ['Return requested', 'warn'], 'approved' => ['Return approved', 'info'],
+        'processing' => ['Refund processing', 'info'], 'refunded' => ['Refunded', 'ok'],
+        'rejected'   => ['Return declined', 'bad'],   'cancelled' => ['Cancelled', 'muted'],
+    ];
+    return $map[$status] ?? [ucfirst($status), 'info'];
+}
+
+function order_status_label(string $status): array {
+    $map = [
+        'pending' => ['Pending', 'warn'], 'confirmed' => ['Confirmed', 'ok'],
+        'processing' => ['Processing', 'info'], 'shipped' => ['Shipped', 'info'],
+        'delivered' => ['Delivered', 'ok'], 'cancelled' => ['Cancelled', 'bad'],
+        'return_requested' => ['Return Requested', 'warn'], 'returned' => ['Returned', 'bad'],
+        'refund_requested' => ['Refund Requested', 'warn'], 'refunded' => ['Refunded', 'bad'],
+    ];
+    return $map[$status] ?? [ucfirst($status), 'info'];
+}
+
+/* ---------------------------------------------------------------------------
+ * CSRF
+ * ------------------------------------------------------------------------- */
+
+function csrf_token(): string {
+    if (empty($_SESSION['csrf'])) {
+        $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf'];
+}
+
+function csrf_field(): string {
+    return '<input type="hidden" name="csrf" value="' . csrf_token() . '">';
+}
+
+/** CSRF check for AJAX endpoints: the form field or the X-CSRF-Token header the storefront adds to every POST. */
+function verify_csrf_request(): bool {
+    return verify_csrf($_POST['csrf'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''));
+}
+
+function verify_csrf(?string $token): bool {
+    return !empty($token) && hash_equals($_SESSION['csrf'] ?? '', $token);
+}
+
+/* ---------------------------------------------------------------------------
+ * Decorative SVG (LUX layer)
+ * ------------------------------------------------------------------------- */
+
+/** Mandala ornament (16 petals + rings). Purely decorative, colour via currentColor. */
+function lx_mandala(string $class): string {
+    $petals = '';
+    for ($k = 0; $k < 16; $k++) {
+        $petals .= '<path transform="rotate(' . ($k * 22.5) . ' 100 100)" d="M100 22c7 14 7 28 0 42-7-14-7-28 0-42Z"/>';
+    }
+    $dots = '';
+    for ($k = 0; $k < 32; $k++) {
+        $dots .= '<circle transform="rotate(' . ($k * 11.25) . ' 100 100)" cx="100" cy="8" r="1.4"/>';
+    }
+    return '<svg class="' . e($class) . '" viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-width=".6" aria-hidden="true">'
+         . '<circle cx="100" cy="100" r="96"/><circle cx="100" cy="100" r="88" stroke-dasharray="2 4"/>'
+         . '<circle cx="100" cy="100" r="66"/><circle cx="100" cy="100" r="34"/><circle cx="100" cy="100" r="18" stroke-dasharray="1 3"/>'
+         . '<g>' . $petals . '</g><g fill="currentColor" stroke="none">' . $dots . '</g></svg>';
+}
+
+/** Lotus mark (brand ornament). */
+function lx_lotus(string $class = '', bool $outline = false): string {
+    $paint = $outline ? 'fill="none" stroke="currentColor" stroke-width=".8" stroke-linejoin="round"' : 'fill="currentColor"';
+    return '<svg class="' . e($class) . '" viewBox="0 0 48 30" ' . $paint . ' aria-hidden="true">'
+         . '<path d="M24 2c2.2 6.5 2.2 11 0 17-2.2-6-2.2-10.5 0-17Z"/>'
+         . '<path d="M24 19c-4.2-3-6.4-7.2-6.4-12.6 4.2 2 6.6 6.4 6.4 12.6Zm0 0c4.2-3 6.4-7.2 6.4-12.6-4.2 2-6.6 6.4-6.4 12.6Z"/>'
+         . '<path d="M24.2 20.5C18 19.4 13.8 16 10.6 10.6c6.4-1 11.6 2.4 13.6 9.9Zm-.4 0C30 19.4 34.2 16 37.4 10.6c-6.4-1-11.6 2.4-13.6 9.9Z"/></svg>';
+}
+
+/* ---------------------------------------------------------------------------
+ * Integration readiness
+ * ------------------------------------------------------------------------- */
+
+/** True only when real Razorpay keys are configured (not the shipped placeholders). */
+function razorpay_ready(): bool {
+    static $ready = null;
+    if ($ready === null) {
+        $cfg    = require ROOT_PATH . '/config/razorpay-config.php';
+        $key    = trim((string)($cfg['key_id'] ?? ''));
+        $secret = trim((string)($cfg['key_secret'] ?? ''));
+        $ready  = $key !== '' && $secret !== ''
+               && stripos($key, 'XXXX') === false
+               && stripos($secret, 'YOUR_') !== 0;
+    }
+    return $ready;
+}
+
+/** Online payment offered at checkout: real keys AND switched on in Admin → Settings → Payment. */
+function online_payment_enabled(): bool {
+    return razorpay_ready() && get_setting('razorpay_enabled', 'true') !== 'false';
+}
+
+/** Cash on Delivery offered at checkout (Admin → Settings → Payment). */
+function cod_enabled(): bool {
+    return get_setting('cod_enabled', 'true') !== 'false';
+}
+
+/**
+ * Turn an admin-entered link (banner "redirect URL") into a safe href:
+ * full https/http links and #anchors pass through; site paths like "products/?category=x"
+ * or "/products/" are resolved against BASE_URL so they work from every page.
+ */
+function link_href(?string $link, string $fallback = 'products/'): string {
+    $link = trim((string)$link);
+    if ($link === '') { return url($fallback); }
+    if (preg_match('#^https?://#i', $link) || $link[0] === '#') { return $link; }
+    if (preg_match('#^[a-z][a-z0-9+.-]*:#i', $link)) { return url($fallback); } // javascript:, data: …
+    $base = rtrim(BASE_URL, '/');
+    if ($base !== '' && strpos($link, $base . '/') === 0) { return $link; }       // already a full site path
+    return url(ltrim($link, '/'));
+}
+
+/**
+ * Does this order currently hold stock? COD orders reserve stock when placed; online
+ * orders only once payment succeeds. Used so cancelling/refunding never adds back
+ * stock that was never taken.
+ */
+function order_holds_stock(int $orderId): bool {
+    $s = db()->prepare(
+        "SELECT o.payment_status, (SELECT payment_gateway FROM payments p WHERE p.order_id = o.id ORDER BY p.id DESC LIMIT 1) AS gw
+           FROM orders o WHERE o.id = ?"
+    );
+    $s->execute([$orderId]);
+    $r = $s->fetch();
+    if (!$r) { return false; }
+    return $r['gw'] === 'cod' || in_array($r['payment_status'], ['paid', 'refunded', 'partial_refund'], true);
+}
+
+/** Put an order's items back into stock (and email anyone waiting for them). */
+function restock_order(int $orderId): void {
+    $its = db()->prepare("SELECT product_id, quantity FROM order_items WHERE order_id = ? AND product_id IS NOT NULL");
+    $its->execute([$orderId]);
+    $up = db()->prepare("UPDATE products SET stock_quantity = stock_quantity + ?, status = IF(status = 'out_of_stock', 'active', status) WHERE id = ?");
+    foreach ($its->fetchAll() as $r) {
+        $up->execute([(int)$r['quantity'], (int)$r['product_id']]);
+        send_stock_alerts((int)$r['product_id']);
+    }
+}
+
+/** Keep a product's status in step with its stock: 0 ⇒ out_of_stock, back above 0 ⇒ active again. */
+function stock_status_for(int $stock, string $status): string {
+    if ($stock <= 0 && $status === 'active') { return 'out_of_stock'; }
+    if ($stock > 0 && $status === 'out_of_stock') { return 'active'; }
+    return $status;
+}
+
+/** True when a real WhatsApp number has been set in Settings (not the 9999999999 placeholder). */
+function whatsapp_configured(): bool {
+    $n = whatsapp_number();
+    $local = substr($n, -10);
+    return strlen($local) === 10 && !preg_match('/^(\d)\1{9}$/', $local);
+}
+
+/* ---------------------------------------------------------------------------
+ * Order ownership (who may see an order's details)
+ * ------------------------------------------------------------------------- */
+
+/** Remember an order placed in this browser session so its confirmation page can show details. */
+function remember_order(string $orderNumber): void {
+    $list = $_SESSION['my_orders'] ?? [];
+    if (!in_array($orderNumber, $list, true)) { $list[] = $orderNumber; }
+    $_SESSION['my_orders'] = array_slice($list, -20);
+}
+
+/** The logged-in owner, or the browser session that placed the order, may view it. */
+function can_view_order(array $order): bool {
+    if (is_logged_in() && (int)$order['user_id'] === (int)$_SESSION['user_id']) { return true; }
+    return in_array((string)$order['order_number'], $_SESSION['my_orders'] ?? [], true);
+}
+
+/** 98•••••210 style masking for showing a phone number back to a visitor. */
+function mask_phone(?string $phone): string {
+    $d = preg_replace('/\D/', '', (string)$phone);
+    if (strlen($d) < 6) { return $d; }
+    return substr($d, 0, 2) . str_repeat('•', strlen($d) - 5) . substr($d, -3);
+}
+
+/* ---------------------------------------------------------------------------
+ * Coupons
+ * ------------------------------------------------------------------------- */
+
+/**
+ * Validate a coupon code against an order value (selling-price total, before shipping).
+ * @return array { ok: bool, message: string, coupon: ?array, discount: float }
+ */
+function coupon_evaluate(string $code, float $payable): array {
+    $code = strtoupper(trim($code));
+    $fail = fn(string $m) => ['ok' => false, 'message' => $m, 'coupon' => null, 'discount' => 0.0];
+    if ($code === '') { return $fail('Enter a promo code first.'); }
+
+    $stmt = db()->prepare("SELECT * FROM coupons WHERE UPPER(code) = ? LIMIT 1");
+    $stmt->execute([$code]);
+    $c = $stmt->fetch();
+    if (!$c || $c['status'] !== 'active') { return $fail('This promo code is not valid.'); }
+
+    $now = time();
+    if (!empty($c['starts_at']) && strtotime($c['starts_at']) > $now) { return $fail('This offer has not started yet.'); }
+    if (!empty($c['ends_at']) && strtotime($c['ends_at']) < $now)     { return $fail('This offer has expired.'); }
+    if ($c['usage_limit'] !== null && (int)$c['used_count'] >= (int)$c['usage_limit']) {
+        return $fail('This offer has been fully redeemed.');
+    }
+    $min = (float)$c['min_order_amount'];
+    if ($payable < $min) {
+        return $fail('Add ' . money($min - $payable) . ' more to use ' . $c['code'] . ' (minimum order ' . money($min) . ').');
+    }
+
+    $discount = $c['discount_type'] === 'percentage'
+        ? $payable * (float)$c['discount_value'] / 100
+        : (float)$c['discount_value'];
+    if ($c['max_discount_amount'] !== null && (float)$c['max_discount_amount'] > 0) {
+        $discount = min($discount, (float)$c['max_discount_amount']);
+    }
+    $discount = round(min($discount, $payable), 2);
+
+    return ['ok' => true, 'message' => $c['code'] . ' applied — you save ' . money($discount) . '.', 'coupon' => $c, 'discount' => $discount];
+}
+
+/** Add the session's applied coupon (if any) to a compute_cart() result. Drops the coupon if it no longer qualifies. */
+function cart_with_coupon(array $cart): array {
+    $cart['coupon_code'] = ''; $cart['coupon_id'] = null; $cart['coupon_discount'] = 0.0; $cart['coupon_message'] = '';
+    $code = $_SESSION['coupon_code'] ?? '';
+    if ($code === '') { return $cart; }
+
+    $res = coupon_evaluate($code, (float)$cart['payable']);
+    if (!$res['ok']) {
+        unset($_SESSION['coupon_code']);
+        $cart['coupon_message'] = 'Promo code ' . $code . ' was removed: ' . $res['message'];
+        return $cart;
+    }
+    $cart['coupon_code']     = $res['coupon']['code'];
+    $cart['coupon_id']       = (int)$res['coupon']['id'];
+    $cart['coupon_discount'] = $res['discount'];
+    $cart['total']           = max(0, $cart['total'] - $res['discount']);
+    return $cart;
+}
+
+/* ---------------------------------------------------------------------------
+ * Guest ⇄ account sync
+ * ------------------------------------------------------------------------- */
+
+/** Merge a guest's browser cart + wishlist into the account right after login. Quantities are capped at stock. */
+function merge_guest_into_account(int $userId, array $cartPairs, array $wishIds): void {
+    if ($cartPairs) {
+        $stockStmt = db()->prepare("SELECT stock_quantity FROM products WHERE id = ?");
+        $upsert = db()->prepare(
+            "INSERT INTO cart (user_id, product_id, quantity, status) VALUES (?, ?, ?, 'active')
+             ON DUPLICATE KEY UPDATE quantity = LEAST(GREATEST(quantity, ?), ?), status = 'active'"
+        );
+        foreach ($cartPairs as $pid => $qty) {
+            $stockStmt->execute([(int)$pid]);
+            $stock = $stockStmt->fetchColumn();
+            if ($stock === false) { continue; }
+            $cap = max(1, (int)$stock);
+            $q   = min(max(1, (int)$qty), $cap);
+            $upsert->execute([$userId, (int)$pid, $q, $q, $cap]);
+        }
+    }
+    if ($wishIds) {
+        $stmt = db()->prepare("INSERT IGNORE INTO wishlist (user_id, product_id) SELECT ?, id FROM products WHERE id = ?");
+        foreach ($wishIds as $pid) { $stmt->execute([$userId, (int)$pid]); }
+    }
+}
+
+/** The logged-in account's cart + wishlist, mirrored into the browser so badges and hearts match the server. */
+function account_mirror(): array {
+    if (!is_logged_in()) { return ['cart' => [], 'wish' => []]; }
+    $cart = [];
+    foreach (db_cart_pairs() as $pid => $qty) { $cart[] = ['id' => (string)$pid, 'qty' => $qty]; }
+    $stmt = db()->prepare("SELECT product_id FROM wishlist WHERE user_id = ?");
+    $stmt->execute([$_SESSION['user_id']]);
+    $wish = array_map('strval', $stmt->fetchAll(PDO::FETCH_COLUMN));
+    return ['cart' => $cart, 'wish' => $wish];
+}
