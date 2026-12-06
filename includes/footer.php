@@ -53,7 +53,7 @@ $onlinePay    = razorpay_ready();
     <div class="lx-footer-watermark" aria-hidden="true">AngResham</div>
     <div class="container">
         <div class="footer-top">
-            <a class="brand" href="<?= url('') ?>"><span class="mark">Ang<span class="accent">Resham</span></span></a>
+            <a class="brand" href="<?= admin_setup_open() ? url('admin/setup.php') : url('') ?>"><span class="mark">Ang<span class="accent">Resham</span></span></a>
             <?php if ($socials): ?>
                 <div class="ft-social">
                     <?php foreach ($socials as [$label, $href, $path]): ?>

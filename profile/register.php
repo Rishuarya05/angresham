@@ -21,7 +21,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!verify_csrf($_POST['csrf'] ?? '')) { $errors[] = 'Your session expired. Please try again.'; }
     if ($name === '' || mb_strlen($name) > 150) { $errors[] = 'Please enter your name.'; }
-    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150) { $errors[] = 'Please enter a valid email address.'; }
+    if ($ep = email_problem($email)) { $errors[] = $ep; }
     if ($phone !== '' && strlen($phone) !== 10) { $errors[] = 'Mobile number should be 10 digits (or leave it empty).'; }
     if ($p = password_problem($password)) { $errors[] = $p; }
     if ($password !== $confirm) { $errors[] = 'The two passwords don\'t match.'; }

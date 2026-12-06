@@ -21,8 +21,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'You\'ve sent several messages already — we\'ll reply soon. For anything urgent, please call or WhatsApp us.';
     } elseif ($name === '' || strlen($phone) < 10 || $message === '') {
         $error = 'Please fill your name, a valid phone number and a message.';
-    } elseif ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $error = 'Please enter a valid email address.';
+    } elseif ($email !== '' && ($ep = email_problem($email))) {
+        $error = $ep;
     } else {
         try {
             db()->prepare(

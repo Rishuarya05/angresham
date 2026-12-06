@@ -33,7 +33,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <script src="<?= asset('js/no-zoom.js') ?>" defer></script>
     <meta name="robots" content="noindex, nofollow">
     <meta name="theme-color" content="#3A0812">
     <title>Admin sign in — AngResham</title>

@@ -55,7 +55,8 @@ $isCod = ($payment['payment_gateway'] ?? '') === 'cod';
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <script src="<?= asset('js/no-zoom.js') ?>" defer></script>
 <meta name="robots" content="noindex">
 <title>Invoice <?= e($order['order_number']) ?> — <?= e($seller) ?></title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">

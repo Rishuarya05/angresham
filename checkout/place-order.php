@@ -23,7 +23,7 @@ if ($city === '')                     { $errors[] = 'City is required.'; }
 if ($state === '')                    { $errors[] = 'State is required.'; }
 if (strlen($pincode) !== 6)           { $errors[] = 'A valid 6-digit pincode is required.'; }
 if (!in_array($method, ['razorpay', 'cod'], true)) { $errors[] = 'Please choose a payment method.'; }
-if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) { $errors[] = 'Please enter a valid email.'; }
+if ($email !== '' && ($ep = email_problem($email))) { $errors[] = $ep; }
 
 if (!$errors && $method === 'razorpay' && !online_payment_enabled()) {
     $errors[] = cod_enabled() ? 'Online payment is not available right now. Please choose Cash on Delivery.' : 'Online payment is not available right now.';

@@ -21,8 +21,8 @@ if (!verify_csrf($_POST['csrf'] ?? '')) { $reply(false, 'Your session expired â€
 if (trim((string)($_POST['website'] ?? '')) !== '') { $reply(true, 'Thank you for joining the AngResham Circle.'); } // bot trap
 
 $email = normalize_email((string)($_POST['email'] ?? ''));
-if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150) {
-    $reply(false, 'Please enter a valid email address.', 422);
+if ($ep = email_problem($email)) {
+    $reply(false, $ep, 422);
 }
 
 $row = db()->prepare("SELECT * FROM newsletter_subscribers WHERE email = ? LIMIT 1");

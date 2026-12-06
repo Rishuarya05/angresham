@@ -986,3 +986,6 @@ ol.mini-list, ol.sc-steps, ol.timeline, ol.order-steps { list-style: none; paddi
     .cleanup form { grid-template-columns: 1fr; }
     .cleanup .btn { grid-row: auto; grid-column: 1; justify-self: start; margin-top: 6px; }
 }
+
+/* no zoom */
+html { touch-action: manipulation; }   /* no double-tap zoom (the site does not zoom — see assets/js/no-zoom.js) */

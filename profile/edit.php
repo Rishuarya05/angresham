@@ -41,7 +41,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($name === '' || mb_strlen($name) > 150) { $errors[] = 'Please enter your name (up to 150 characters).'; }
         if ($phone !== '' && strlen($phone) !== 10) { $errors[] = 'Mobile number should be 10 digits.'; }
-        if (!filter_var($newEmail, FILTER_VALIDATE_EMAIL) || strlen($newEmail) > 150) { $errors[] = 'Please enter a valid email address.'; }
+        // strict check only when the email is being changed — an older address never blocks saving other details
+        if (strcasecmp($newEmail, (string)$user['email']) !== 0 && ($ep = email_problem($newEmail))) { $errors[] = $ep; }
         if (!$errors && $phone !== '') {
             $chk = db()->prepare("SELECT 1 FROM users WHERE phone = ? AND id <> ? LIMIT 1");
             $chk->execute([$phone, $user['id']]);

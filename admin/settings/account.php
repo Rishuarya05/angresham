@@ -33,6 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['do'] ?? '') === 'store_log
             $again = (string)($_POST['confirm_password'] ?? '');
             if ($name === '') { $errors[] = 'Please enter your name.'; }
             if (!filter_var($email, FILTER_VALIDATE_EMAIL)) { $errors[] = 'Please enter a valid login email.'; }
+            elseif (strcasecmp($email, (string)$row['email']) !== 0 && ($ep = email_problem($email))) { $errors[] = $ep; }   // strict only when changing it
             else {
                 $dup = db()->prepare("SELECT 1 FROM admin_users WHERE email = ? AND id <> ?");
                 $dup->execute([$email, (int)$row['id']]);

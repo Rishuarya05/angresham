@@ -124,6 +124,87 @@ function set_setting(string $key, string $value, string $type = 'text', string $
     $cache[$key] = $value;
 }
 
+/**
+ * Strict email check for every form where someone gives us their email (sign-up, account,
+ * checkout, newsletter, notify-me, contact, admin setup). Returns an error message, or null if
+ * the address is fine. Catches: bad format, misspelt popular providers ("gamail.com" →
+ * "Did you mean …@gmail.com?" — such typo domains often really exist, so DNS alone can't
+ * catch them) and domains that don't exist at all. Not used on login, so nobody who signed
+ * up earlier is ever locked out.
+ */
+function email_problem(string $email): ?string {
+    $email = strtolower(trim($email));
+    if ($email === '') { return 'Please enter your email address.'; }
+    $at = strrpos($email, '@');
+    if ($at === false || strlen($email) > 150 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        return 'Please enter a valid email address, like name@gmail.com.';
+    }
+    $local = substr($email, 0, $at);
+    $domain = substr($email, $at + 1);
+    if (strlen($local) > 64 || !preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/', $domain)) {
+        return 'Please enter a valid email address, like name@gmail.com.';
+    }
+    if ($suggest = email_domain_suggestion($domain)) {
+        return "Please check the spelling — did you mean {$local}@{$suggest}?";
+    }
+    if (!email_domain_exists($domain)) {
+        return "We couldn't find the email provider \"{$domain}\". Please check the part after the @.";
+    }
+    return null;
+}
+
+/** Popular providers people mistype; returns the provider a typo was meant to be, or null. */
+function email_domain_suggestion(string $domain): ?string {
+    static $popular = ['gmail.com', 'googlemail.com', 'yahoo.com', 'yahoo.co.in', 'yahoo.in', 'ymail.com', 'rediffmail.com',
+        'outlook.com', 'outlook.in', 'hotmail.com', 'live.com', 'live.in', 'msn.com', 'icloud.com', 'me.com', 'mac.com',
+        'aol.com', 'protonmail.com', 'proton.me', 'zoho.com', 'zohomail.in'];
+    // Real providers that happen to look like a popular one — never "correct" these
+    static $real = ['mail.com', 'email.com', 'gmx.com', 'gmx.net', 'rocketmail.com', 'yahoo.co.uk', 'hotmail.co.uk',
+        'live.co.uk', 'outlook.co.uk', 'yandex.com', 'yandex.ru', 'zohomail.com', 'tutanota.com', 'hey.com', 'fastmail.com'];
+    if (in_array($domain, $popular, true) || in_array($domain, $real, true)) { return null; }
+    $best = null; $bestDist = 99;
+    foreach ($popular as $p) {
+        $d = levenshtein($domain, $p);
+        if ($d < $bestDist) { $best = $p; $bestDist = $d; }
+    }
+    if (strlen($best) >= 9) {
+        // gmail.com, hotmail.com, rediffmail.com… — their typos are often bought up and DO exist, so go by spelling alone
+        return $bestDist <= 2 ? $best : null;
+    }
+    // short names (aol.com, msn.com, me.com…): one slip, and only if that domain doesn't exist —
+    // a real company like aon.com must never be "corrected"
+    return ($bestDist <= 1 && !email_dns_has($domain)) ? $best : null;
+}
+
+/** Does this domain exist on the internet (has mail or web records)? Never blocks anyone if DNS itself is unreachable. */
+function email_domain_exists(string $domain): bool {
+    static $dnsWorks = null;
+    if (!function_exists('checkdnsrr')) { return true; }
+    if (in_array($domain, ['gmail.com', 'yahoo.com', 'outlook.com', 'hotmail.com', 'icloud.com', 'rediffmail.com'], true)) { return true; }
+    if (email_dns_has($domain)) { return true; }
+    if ($dnsWorks === null) { $dnsWorks = email_dns_has('gmail.com'); }   // can we look anything up right now?
+    return !$dnsWorks;
+}
+
+/** Raw DNS lookup (MX or A record), remembered for the request. */
+function email_dns_has(string $domain): bool {
+    static $cache = [];
+    if (!function_exists('checkdnsrr')) { return true; }
+    if (!array_key_exists($domain, $cache)) {
+        $cache[$domain] = @checkdnsrr($domain . '.', 'MX') || @checkdnsrr($domain . '.', 'A');
+    }
+    return $cache[$domain];
+}
+
+/**
+ * One-time admin setup: until someone completes admin/setup.php, the footer's "AngResham"
+ * opens it (no password needed) so the owner can choose the admin email + password.
+ * After that it is closed for good (setting `admin_setup_done` holds the time it was used).
+ */
+function admin_setup_open(): bool {
+    return trim((string)get_setting('admin_setup_done', '')) === '';
+}
+
 /* ---------------------------------------------------------------------------
  * Pricing
  * ------------------------------------------------------------------------- */

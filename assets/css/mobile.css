@@ -250,3 +250,50 @@
     .contact-card { padding: 16px 14px; }
     .contact-form input, .contact-form textarea { width: 100%; }
 }
+
+/* =====================================================
+   Phone fit: nothing wider than the screen, button labels never
+   clipped, and no single block fills the whole first screen.
+   Phones / tablets only — desktop is untouched.
+   ===================================================== */
+@media (max-width: 899px) {
+    /* the single column can't grow wider than the screen (a wide row inside pushed the page sideways on small phones) */
+    .pd-page .pd-grid { grid-template-columns: minmax(0, 1fr); }
+
+    /* product photo: still big, but the name and price show above the buy bar on the first screen */
+    .pd-page .pd-main { aspect-ratio: auto; height: min(125vw, 53vh); height: min(125vw, 53svh); min-height: 300px; }
+
+    /* buy bar: the two buttons share the room evenly and keep their whole label */
+    .pd-bar .btn { min-width: 0; }
+
+    /* "Install app": shows its label for a few seconds, then folds into a small round button so it never sits over text */
+    .ai-txt { display: inline-block; max-width: 96px; overflow: hidden; white-space: nowrap; animation: aiTxtFold .5s ease 5s forwards; }
+    .ai-btn { animation: aiBtnFold .5s ease 5s forwards; }
+
+    /* search box: a long hint ends in "…" instead of being cut mid-word */
+    .header-search .search-field input { text-overflow: ellipsis; }
+    .header-search .search-field input::placeholder { text-overflow: ellipsis; }
+}
+@keyframes aiTxtFold { to { max-width: 0; opacity: 0; } }
+@keyframes aiBtnFold { to { gap: 0; padding-right: 4px; } }
+@media (max-width: 899px) and (prefers-reduced-motion: reduce) { .ai-txt, .ai-btn { animation-duration: .01s; } }
+
+@media (max-width: 389px) {   /* 360–388px phones: a little less spacing so "Add to Bag" fits with its icon */
+    .pd-bar .btn { padding: 0 8px; letter-spacing: .06em; gap: 6px; }
+}
+@media (max-width: 359px) {   /* 320–358px phones: smaller label, no bag icon */
+    .sticky-bar.pd-bar { gap: 6px; padding-inline: 10px; }
+    .pd-bar .sb-price { min-width: 0; }
+    .pd-bar .amt { font-size: 1.05rem; }
+    .pd-bar .btn { padding: 0 6px; font-size: 10.5px; letter-spacing: .04em; }
+    .pd-bar .pb-add svg { display: none; }
+}
+
+@media (max-width: 759px) {
+    /* homepage hero: compact enough that the categories peek in below it on the first screen */
+    .hero-slide { min-height: 0; }
+    .hero-inner { padding: 26px 20px 32px; }
+    .hero-copy { max-width: 100%; }
+    .hero-ctas { flex-wrap: nowrap; gap: 14px; }   /* "Shop Now" and "The Wedding Edit" on one line */
+    .page-home .cat-section { padding-top: 34px; }
+}

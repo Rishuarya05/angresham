@@ -12,6 +12,9 @@ logs/*
 assets/uploads/*/*
 !assets/uploads/*/.gitkeep
 
+# Private notes with passwords (never commit them)
+docs/*PRIVATE*
+
 # Local editor / assistant settings
 .claude/
 .vscode/

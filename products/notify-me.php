@@ -13,8 +13,8 @@ $exists->execute([$productId]);
 
 if (!$exists->fetchColumn()) {
     redirect('products/');
-} elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 150) {
-    $_SESSION['alert_flash'] = ['bad', 'Please enter a valid email address.'];
+} elseif ($ep = email_problem($email)) {
+    $_SESSION['alert_flash'] = ['bad', $ep];
 } else {
     // Re-arm an old alert for the same email instead of duplicating it.
     db()->prepare(

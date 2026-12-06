@@ -17,7 +17,8 @@ $active_nav = $active_nav ?? '';
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <script src="<?= asset('js/no-zoom.js') ?>" defer></script>
     <meta name="theme-color" content="#FBF6EE">
     <meta name="description" content="<?= e($page_desc) ?>">
     <meta name="csrf" content="<?= e(csrf_token()) ?>">
