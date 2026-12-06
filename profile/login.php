@@ -16,6 +16,13 @@ $errorKind = ''; // 'no-account' | 'guest-only' | 'wrong-password' → rendered 
 
 if (isset($_GET['reset']))   { $notice = 'Your password has been updated. Please log in.'; }
 if (isset($_GET['expired'])) { $error  = 'That link has expired or was already used. Log in, or request a new link below.'; }
+// "Resend link" redirects back here (Post/Redirect/Get) so a refresh never re-sends the form or another email.
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' && !empty($_SESSION['login_resend'])) {
+    $r = $_SESSION['login_resend'];
+    $notice = (string)($r['notice'] ?? ''); $error = (string)($r['error'] ?? ''); $devLink = (string)($r['dev'] ?? '');
+    $needsVerify = true;
+}
+unset($_SESSION['login_resend']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? 'login';
@@ -32,7 +39,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
         if ($error === '') { $notice = 'If that account still needs confirming, we\'ve sent a new confirmation link to ' . $email . '.'; }
-        $needsVerify = true;
+        $_SESSION['login_resend'] = ['notice' => $notice, 'error' => $error, 'dev' => $devLink];
+        $q = http_build_query(array_filter(['email' => $email, 'next' => $next !== 'profile/' ? $next : '']));
+        redirect('profile/login.php' . ($q !== '' ? '?' . $q : ''));
     } else {
         $password = (string)($_POST['password'] ?? '');
         if ($wait = login_locked($email)) {
