@@ -4,8 +4,13 @@ require_once __DIR__ . '/../../config/config.php';
 require_once ROOT_PATH . '/includes/auth.php';
 require_admin();
 
-$flash = ''; $flashType = 'ok'; $warn = [];
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf($_POST['csrf'] ?? '')) {
+$warn = [];
+// Every save redirects back here with a one-time message (Post/Redirect/Get), so a refresh never re-sends the form.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !verify_csrf($_POST['csrf'] ?? '')) {
+    $_SESSION['admin_flash'] = ['bad', 'Your session expired — please try again.'];
+    redirect('admin/settings/website-settings.php');
+}
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     set_setting('site_name', trim($_POST['site_name'] ?? '') ?: 'AngResham');
     $wa = preg_replace('/\D/', '', $_POST['whatsapp_number'] ?? '');
     if ($wa !== '' && strlen(substr($wa, -10)) < 10) { $warn[] = 'The WhatsApp number needs 10 digits — it was not changed.'; }
@@ -30,8 +35,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf($_POST['csrf'] ?? '')) 
         set_setting($k, $v, 'text', 'social');
     }
     if (isset(image_presets()[$_POST['image_compression'] ?? ''])) { set_setting('image_compression', $_POST['image_compression'], 'text', 'media'); }
-    $flash = 'Website settings saved.';
-    if ($warn) { $flashType = 'warn'; $flash .= ' ' . implode(' ', $warn); }
+    $_SESSION['admin_flash'] = $warn ? ['warn', 'Website settings saved. ' . implode(' ', $warn)] : ['ok', 'Website settings saved.'];
+    redirect('admin/settings/website-settings.php');
 }
 
 $admin_title    = 'Settings';
@@ -42,7 +47,6 @@ require_once ROOT_PATH . '/includes/admin-header.php';
 require ROOT_PATH . '/admin/settings/_nav.php';
 $waSet = whatsapp_configured();
 ?>
-<?php if ($flash): ?><div class="alert <?= $flashType ?>"><?= e($flash) ?></div><?php endif; ?>
 <form method="post">
     <?= csrf_field() ?>
     <div class="panel">

@@ -4,22 +4,24 @@ require_once __DIR__ . '/../../config/config.php';
 require_once ROOT_PATH . '/includes/auth.php';
 require_admin();
 
-$flash = ''; $flashType = 'ok';
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf($_POST['csrf'] ?? '')) {
+// Every save redirects back here with a one-time message (Post/Redirect/Get), so a refresh never re-sends the form.
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $wantOnline = isset($_POST['razorpay_enabled']);
     $wantCod    = isset($_POST['cod_enabled']);
-    // Customers must always have at least one way to pay.
-    if (!$wantCod && !($wantOnline && razorpay_ready())) {
-        $flash = razorpay_ready()
+    if (!verify_csrf($_POST['csrf'] ?? '')) {
+        $_SESSION['admin_flash'] = ['bad', 'Your session expired — please try again.'];
+    } elseif (!$wantCod && !($wantOnline && razorpay_ready())) {
+        // Customers must always have at least one way to pay.
+        $_SESSION['admin_flash'] = ['bad', razorpay_ready()
             ? 'Keep at least one payment method switched on — otherwise customers can\'t place orders.'
-            : 'Cash on Delivery has to stay on until Razorpay keys are added — it\'s the only way customers can pay right now.';
-        $flashType = 'bad';
+            : 'Cash on Delivery has to stay on until Razorpay keys are added — it\'s the only way customers can pay right now.'];
     } else {
         set_setting('razorpay_enabled', $wantOnline ? 'true' : 'false', 'boolean', 'payment');
         set_setting('cod_enabled', $wantCod ? 'true' : 'false', 'boolean', 'payment');
-        $flash = 'Payment settings saved. Checkout now shows: '
-               . implode(' and ', array_filter([online_payment_enabled() ? 'online payment' : '', cod_enabled() ? 'Cash on Delivery' : ''])) . '.';
+        $_SESSION['admin_flash'] = ['ok', 'Payment settings saved. Checkout now shows: '
+               . implode(' and ', array_filter([online_payment_enabled() ? 'online payment' : '', cod_enabled() ? 'Cash on Delivery' : ''])) . '.'];
     }
+    redirect('admin/settings/payment-settings.php');
 }
 
 $rzp     = require ROOT_PATH . '/config/razorpay-config.php';
@@ -33,7 +35,6 @@ $admin_breadcrumb = [['Dashboard', url('admin/dashboard.php')], ['Settings', url
 require_once ROOT_PATH . '/includes/admin-header.php';
 require ROOT_PATH . '/admin/settings/_nav.php';
 ?>
-<?php if ($flash): ?><div class="alert <?= $flashType ?>"><?= e($flash) ?></div><?php endif; ?>
 <form method="post" class="panel">
     <?= csrf_field() ?>
     <div class="panel-head"><h3>Payment methods</h3></div>

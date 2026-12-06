@@ -63,6 +63,7 @@ $navGroups = [
     ],
     'Marketing' => [
         'banners'     => ['Banners', 'admin/banners/manage-banners.php'],
+        'homepage'    => ['Homepage sections', 'admin/homepage/index.php'],
         'coupons'     => ['Promo codes', 'admin/coupons/index.php'],
         'subscribers' => ['Subscribers', 'admin/subscribers/index.php'],
     ],
@@ -81,6 +82,7 @@ $navHints = [
     'shipments' => 'Couriers, tracking numbers, delivery', 'returns' => 'Approve returns, mark refunds',
     'customers' => 'Profiles, order history, block / unblock', 'reviews' => 'Publish or reject customer reviews',
     'enquiries' => 'Messages from the Contact page', 'banners' => 'Homepage hero slides and offer band',
+    'homepage' => 'Best Sellers, Occasion tiles, bridal edit, Art of the Loom cards',
     'coupons' => 'Discount codes for checkout', 'subscribers' => 'Newsletter list and CSV download',
     'automation' => 'Reminders, auto-cancel, stock alerts, activity log', 'launch' => 'Everything to finish before going live, plus backup', 'settings' => 'Store details, shipping, payment, password',
 ];
@@ -105,6 +107,10 @@ $cmdAction('download', 'Export orders to CSV', 'Opens in Excel / Google Sheets',
 $cmdAction('download', 'Export the catalogue to CSV', 'All sarees with price and stock', 'admin/products/export.php', 'download products excel');
 $cmdAction('coupons', 'Create a promo code', 'It also appears in the homepage offer band', 'admin/coupons/index.php', 'discount sale offer coupon');
 $cmdAction('banners', 'Change the homepage banner', 'Hero slides and the offer band', 'admin/banners/manage-banners.php', 'hero slider image');
+$cmdAction('homepage', 'Choose the homepage Best Sellers', 'Homepage sections → Choose myself', 'admin/homepage/index.php#sec-best', 'featured best seller pick select manual');
+$cmdAction('homepage', 'Choose the "Dressed for the Occasion" categories', 'Homepage sections', 'admin/homepage/index.php#sec-occasion', 'occasion tiles mosaic category');
+$cmdAction('homepage', 'Choose the sarees in the bridal edit', '"For moments that become heirlooms"', 'admin/homepage/index.php#sec-bridal', 'bridal wedding heirlooms trousseau');
+$cmdAction('homepage', 'Edit the "Art of the Loom" cards', 'Photos, names and links of the weave cards', 'admin/homepage/loom.php', 'weave banarasi kanjeevaram chanderi paithani card photo loom');
 $cmdAction('categories', 'Add or edit a category', 'With its round photo for the homepage', 'admin/categories/manage-categories.php', 'collection');
 $cmdAction('alert', 'Low-stock sarees', 'At or below your low-stock line', 'admin/products/manage-products.php?filter=low', 'restock inventory');
 $cmdAction('products', 'Sold-out sarees', 'Showing "Notify me" on the store', 'admin/products/manage-products.php?filter=out', 'out of stock');
@@ -132,6 +138,7 @@ $cmdHelp('How do I change stock or prices quickly?', 'Products → edit stock in
 $cmdHelp('How do I hide a saree from the store?', 'Products → switch "On store" off (or tick many → Hide).', 'admin/products/manage-products.php', 'disable remove');
 $cmdHelp('How do I run a sale?', 'Promo codes → create a code. It shows in the homepage offer band automatically.', 'admin/coupons/index.php', 'discount offer');
 $cmdHelp('How do I change the homepage banner?', 'Banners → New banner → Homepage hero slider, add a photo and link.', 'admin/banners/manage-banners.php', 'hero');
+$cmdHelp('How do I choose which sarees the homepage shows?', 'Homepage sections → pick "Choose myself" → search and add sarees → Save.', 'admin/homepage/index.php', 'best sellers featured bridal occasion');
 $cmdHelp('How do I change shipping charges?', 'Settings → Shipping → free-shipping limit and charge.', 'admin/settings/shipping-settings.php', 'delivery');
 $cmdHelp('What does the store do automatically?', 'Automation lists every automatic step and what it did.', 'admin/settings/automation.php', 'automatic reminders');
 

@@ -350,9 +350,10 @@
     }
     window.AGAdminCompress = compressImage;
 
-    // Single photo inputs (category, banner): <input type="file" data-compress="700">
+    // Single photo inputs without framing: <input type="file" data-compress="700">
+    // (category + banner photos use data-crop instead — see the photo framer below)
     function initSingleCompress() {
-        document.querySelectorAll('input[type="file"][data-compress]').forEach(inp => {
+        document.querySelectorAll('input[type="file"][data-compress]:not([data-crop])').forEach(inp => {
             const note = document.createElement('small');
             note.className = 'compress-note'; note.hidden = true; note.setAttribute('aria-live', 'polite');
             inp.insertAdjacentElement('afterend', note);
@@ -370,6 +371,325 @@
                 }
                 lockSubmit(inp.form, false);
             });
+        });
+    }
+
+    /* ---------- Photo framer (category + banner photos) ----------
+     * <input type="file" data-crop='{"ratio":1,"shape":"circle","max":700,"previews":[…]}'>
+     * Banners: '{"by":"position","home_top":{…},"home_middle":{…}}' — the shape follows the "Where" select.
+     * Choosing a photo (or "Adjust this photo" on the saved one: [data-crop-current="url"]) opens a box in
+     * the exact shape the store shows it: drag to move, zoom with the slider / mouse wheel / two fingers,
+     * with small previews of how it will look. Only the framed part is uploaded (already compressed),
+     * so the live site shows exactly what the admin framed. */
+    let fr = null;
+    const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+    const escHtml = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const FR_MAX_ZOOM = 5;
+
+    function cropCfg(inp) {
+        let c = {};
+        try { c = JSON.parse(inp.dataset.crop || '{}'); } catch (e) { /* keep defaults */ }
+        if (c.by) {
+            const sel = inp.form && inp.form.elements[c.by];
+            const key = sel ? sel.value : '';
+            c = Object.assign({ key }, c[key] || {});
+        }
+        c.ratio = +c.ratio || 1;
+        c.max = +c.max || +inp.dataset.compress || IMG.max;
+        return c;
+    }
+
+    function buildFramer() {
+        const o = document.createElement('div');
+        o.className = 'cmd-overlay fr-overlay';
+        o.hidden = true;
+        o.innerHTML =
+            '<div class="fr-box" role="dialog" aria-modal="true" aria-labelledby="frTitle">' +
+                '<div class="fr-head"><div><h3 id="frTitle">Adjust the photo</h3>' +
+                '<p class="fr-hint">Drag the photo to move it. Zoom with the slider, the mouse wheel or two fingers.</p></div>' +
+                '<button type="button" class="icon-action" data-fr="cancel" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
+                '<div class="fr-stage" tabindex="0" aria-label="Photo frame: arrow keys move the photo, plus and minus zoom">' +
+                    '<img class="fr-img" alt="" draggable="false"><span class="fr-grid"></span><span class="fr-mask"></span>' +
+                    '<span class="fr-guide" hidden><em></em></span>' +
+                '</div>' +
+                '<div class="fr-tools">' +
+                    '<button type="button" class="fr-z" data-fr="out" aria-label="Zoom out">&minus;</button>' +
+                    '<input type="range" class="fr-range" min="1" max="' + FR_MAX_ZOOM + '" step="0.01" value="1" aria-label="Zoom">' +
+                    '<button type="button" class="fr-z" data-fr="in" aria-label="Zoom in">+</button>' +
+                    '<button type="button" class="btn btn-ghost btn-sm" data-fr="reset">Reset</button>' +
+                '</div>' +
+                '<p class="fr-warn" hidden>This photo is quite small for this spot, so it may look a little soft on big screens. A larger photo will look sharper.</p>' +
+                '<div class="fr-previews"></div>' +
+                '<div class="fr-actions"><button type="button" class="btn btn-ghost" data-fr="cancel">Cancel</button>' +
+                '<button type="button" class="btn btn-primary" data-fr="ok">Use this photo</button></div>' +
+            '</div>';
+        document.body.appendChild(o);
+        const F = {
+            o, stage: o.querySelector('.fr-stage'), img: o.querySelector('.fr-img'), guide: o.querySelector('.fr-guide'),
+            range: o.querySelector('.fr-range'), warn: o.querySelector('.fr-warn'), previews: o.querySelector('.fr-previews'),
+            title: o.querySelector('#frTitle'), ok: o.querySelector('[data-fr="ok"]'), s: null, raf: 0, done: null
+        };
+        const st = F.stage, pts = new Map();
+        st.addEventListener('pointerdown', e => {
+            if (e.button > 0) return;
+            try { st.setPointerCapture(e.pointerId); } catch (err) { /* keeps working without capture */ }
+            pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            st.classList.add('is-moving');
+        });
+        st.addEventListener('pointermove', e => {
+            const p = pts.get(e.pointerId);
+            if (!p || !F.s) return;
+            const S = F.s, r = st.getBoundingClientRect();
+            if (pts.size === 1) {                                   // drag = move
+                S.cx -= (e.clientX - p.x) / r.width * (S.bw / S.z);
+                S.cy -= (e.clientY - p.y) / r.height * (S.bh / S.z);
+            } else if (pts.size === 2) {                            // two fingers = zoom
+                let q = null;
+                pts.forEach((v, id) => { if (id !== e.pointerId) q = v; });
+                const d0 = Math.hypot(p.x - q.x, p.y - q.y), d1 = Math.hypot(e.clientX - q.x, e.clientY - q.y);
+                if (d0 > 0) frZoom(S.z * d1 / d0, ((e.clientX + q.x) / 2 - r.left) / r.width, ((e.clientY + q.y) / 2 - r.top) / r.height);
+            }
+            p.x = e.clientX; p.y = e.clientY;
+            frDraw();
+        });
+        const lift = e => { pts.delete(e.pointerId); if (!pts.size) st.classList.remove('is-moving'); };
+        st.addEventListener('pointerup', lift);
+        st.addEventListener('pointercancel', lift);
+        st.addEventListener('wheel', e => {
+            e.preventDefault();
+            if (!F.s) return;
+            const r = st.getBoundingClientRect(), dy = e.deltaY * (e.deltaMode === 1 ? 33 : 1);
+            frZoom(F.s.z * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0018)), (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+        }, { passive: false });
+        st.addEventListener('keydown', e => {
+            if (!F.s) return;
+            const S = F.s, step = 0.03, mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+            if (mv) { e.preventDefault(); S.cx += mv[0] * step * S.bw / S.z; S.cy += mv[1] * step * S.bh / S.z; frDraw(); }
+            else if (e.key === '+' || e.key === '=') { e.preventDefault(); frZoom(S.z * 1.12); }
+            else if (e.key === '-' || e.key === '_') { e.preventDefault(); frZoom(S.z / 1.12); }
+        });
+        F.range.addEventListener('input', () => { if (F.s) frZoom(+F.range.value); });
+        o.addEventListener('click', e => {
+            const b = e.target.closest('[data-fr]');
+            if (!b || !F.s) return;
+            const a = b.getAttribute('data-fr');
+            if (a === 'in') frZoom(F.s.z * 1.15);
+            else if (a === 'out') frZoom(F.s.z / 1.15);
+            else if (a === 'reset') { F.s.cx = F.s.cy = 0.5; F.s.z = 1; frDraw(); }
+            else if (a === 'cancel') frClose(null);
+            else if (a === 'ok') frConfirm();
+        });
+        window.addEventListener('resize', () => { if (F.s) frDraw(); });
+        return F;
+    }
+
+    /** Zoom to z, keeping the point at (fx, fy) — fractions of the frame — where it is. */
+    function frZoom(z, fx, fy) {
+        const S = fr.s;
+        z = clamp(z, 1, FR_MAX_ZOOM);
+        fx = fx === undefined ? 0.5 : fx; fy = fy === undefined ? 0.5 : fy;
+        const ix = S.cx + (fx - 0.5) * S.bw / S.z, iy = S.cy + (fy - 0.5) * S.bh / S.z;
+        S.cx = ix - (fx - 0.5) * S.bw / z;
+        S.cy = iy - (fy - 0.5) * S.bh / z;
+        S.z = z;
+        frDraw();
+    }
+    function frDraw() { if (!fr.raf) fr.raf = requestAnimationFrame(() => { fr.raf = 0; frRender(); }); }
+
+    /** The framed part of the photo, in the photo's own pixels. */
+    function frRect() {
+        const S = fr.s, fw = S.bw / S.z, fh = S.bh / S.z;
+        S.cx = clamp(S.cx, fw / 2, 1 - fw / 2);                   // the photo always fills the frame
+        S.cy = clamp(S.cy, fh / 2, 1 - fh / 2);
+        return { fw, fh, cw: fw * S.w, ch: fh * S.h, sx: (S.cx - fw / 2) * S.w, sy: (S.cy - fh / 2) * S.h };
+    }
+    function frRender() {
+        if (!fr.s) return;
+        const S = fr.s, R = frRect(), W = fr.stage.clientWidth, H = fr.stage.clientHeight;
+        const dw = W / R.fw, dh = H / R.fh;
+        fr.img.style.width = dw + 'px';
+        fr.img.style.height = dh + 'px';
+        fr.img.style.transform = 'translate(' + (W / 2 - S.cx * dw) + 'px,' + (H / 2 - S.cy * dh) + 'px)';
+        fr.range.value = S.z;
+        // previews: the saved photo is shown by the store with "cover" at the given position
+        fr.previews.querySelectorAll('.fp-photo').forEach(el => {
+            const PW = el.clientWidth, PH = el.clientHeight;
+            if (!PW || !PH) return;
+            const k = Math.max(PW / R.cw, PH / R.ch);
+            const ox = (PW - R.cw * k) * (+el.dataset.px || 0), oy = (PH - R.ch * k) * (+el.dataset.py || 0);
+            el.style.backgroundSize = (S.w * k) + 'px ' + (S.h * k) + 'px';
+            el.style.backgroundPosition = (ox - R.sx * k) + 'px ' + (oy - R.sy * k) + 'px';
+        });
+        const longSide = S.cfg.ratio >= 1 ? R.cw : R.ch;
+        fr.warn.hidden = longSide >= S.cfg.max * 0.6;
+    }
+
+    function frPreviews(cfg, form) {
+        const val = n => (form && form.elements[n] && form.elements[n].value.trim()) || '';
+        return (cfg.previews || []).map(p => {
+            const phone = p.phone ? ' is-phone' : '';
+            const pos = 'data-px="' + (p.px !== undefined ? p.px : 0.5) + '" data-py="' + (p.py !== undefined ? p.py : 0.5) + '"';
+            let inner;
+            if (p.kind === 'circle') {
+                inner = '<div class="fp-frame" style="--s:' + (+p.size || 110) + 'px"><span class="fp-disc"><span class="fp-photo" ' + pos + '></span></span></div>' +
+                        '<b class="fp-name">' + escHtml(val('name') || 'Category') + '</b>';
+            } else if (p.kind === 'hero') {
+                inner = '<div class="fp-frame" style="--r:' + p.ratio + ';--w:' + (+p.width || 300) + 'px"><span class="fp-photo" ' + pos + '></span><span class="fp-veil"></span>' +
+                        '<span class="fp-copy"><b>' + escHtml(val('title') || 'Grace in Every Drape') + '</b>' +
+                        (val('subtitle') ? '<small>' + escHtml(val('subtitle')) + '</small>' : '') + '<i>Shop Now</i></span></div>';
+            } else if (p.kind === 'loom') {
+                inner = '<div class="fp-frame" style="--r:' + p.ratio + ';--w:' + (+p.width || 150) + 'px"><span class="fp-photo" ' + pos + '></span><span class="fp-veil"></span>' +
+                        '<span class="fp-num">01</span><span class="fp-copy">' + (val('region') ? '<small>' + escHtml(val('region')) + '</small>' : '') +
+                        '<b>' + escHtml(val('name') || 'Banarasi') + '</b>' + (val('text') ? '<span>' + escHtml(val('text')) + '</span>' : '') + '<i>Explore →</i></span></div>';
+            } else if (p.kind === 'offer') {
+                inner = '<div class="fp-frame" style="--r:' + p.ratio + ';--w:' + (+p.width || 300) + 'px"><span class="fp-photo" ' + pos + '></span>' +
+                        '<span class="fp-copy"><small>' + escHtml(val('title') || 'Limited Time Offer') + '</small><b>' + escHtml(val('subtitle') || 'Flat 10% OFF') + '</b></span></div>';
+            } else {
+                inner = '<div class="fp-frame" style="--r:' + (p.ratio || cfg.ratio) + ';--w:' + (+p.width || 200) + 'px"><span class="fp-photo" ' + pos + '></span></div>';
+            }
+            return '<figure class="fp fp-' + escHtml(p.kind || 'box') + phone + '">' + inner + '<figcaption>' + escHtml(p.label || '') + '</figcaption></figure>';
+        }).join('');
+    }
+
+    /** Opens the framer for a photo File. Resolves to { file, state } — or null when cancelled. */
+    function openFramer(inp, file, state) {
+        if (!fr) fr = buildFramer();
+        if (fr.done) frClose(null);
+        const cfg = cropCfg(inp);
+        return new Promise(resolve => {
+            const url = URL.createObjectURL(file);
+            fr.img.onload = () => {
+                const w = fr.img.naturalWidth, h = fr.img.naturalHeight, A = w / h, R = cfg.ratio;
+                fr.s = { cfg, file, url, w, h, cx: 0.5, cy: 0.5, z: 1, bw: A > R ? R / A : 1, bh: A > R ? 1 : A / R };
+                if (state && state.key === (cfg.key || '')) Object.assign(fr.s, { cx: state.cx, cy: state.cy, z: state.z });
+                fr.done = resolve;
+                fr.title.textContent = cfg.title || 'Adjust the photo';
+                fr.stage.style.setProperty('--r', R);
+                fr.stage.classList.toggle('is-circle', cfg.shape === 'circle');
+                const g = cfg.guide;
+                fr.guide.hidden = !g;
+                if (g) {
+                    const gw = Math.min(100, g.ratio / R * 100);
+                    fr.guide.style.width = gw + '%';
+                    fr.guide.style.left = (g.align === 'right' ? 100 - gw : g.align === 'left' ? 0 : (100 - gw) / 2) + '%';
+                    fr.guide.querySelector('em').textContent = g.label || '';
+                }
+                fr.previews.innerHTML = frPreviews(cfg, inp.form);
+                fr.previews.querySelectorAll('.fp-photo').forEach(el => { el.style.backgroundImage = 'url("' + url + '")'; });
+                fr.ok.disabled = false;
+                fr.o.hidden = false;
+                document.body.classList.add('cmd-open');
+                document.addEventListener('keydown', frKey, true);
+                frRender();
+                fr.stage.focus({ preventScroll: true });
+            };
+            fr.img.onerror = () => {
+                URL.revokeObjectURL(url);
+                toast('That file could not be opened as a photo — please choose a JPG, PNG or WEBP.', 'bad');
+                resolve(null);
+            };
+            fr.img.src = url;
+        });
+    }
+    function frKey(e) { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); frClose(null); } }
+    function frClose(result) {
+        if (!fr || !fr.s) return;
+        const done = fr.done, url = fr.s.url;
+        fr.o.hidden = true;
+        document.body.classList.remove('cmd-open');
+        document.removeEventListener('keydown', frKey, true);
+        fr.previews.innerHTML = '';
+        fr.img.onload = fr.img.onerror = null;
+        fr.img.removeAttribute('src');
+        URL.revokeObjectURL(url);
+        fr.s = null; fr.done = null;
+        if (done) done(result);
+    }
+    async function frConfirm() {
+        const S = fr.s, R = frRect(), ratio = S.cfg.ratio;
+        fr.ok.disabled = true;
+        let w, h;
+        if (ratio >= 1) { w = Math.round(Math.min(S.cfg.max, R.cw)); h = Math.round(w / ratio); }
+        else { h = Math.round(Math.min(S.cfg.max, R.ch)); w = Math.round(h * ratio); }
+        w = Math.max(1, w); h = Math.max(1, h);
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        const type = canWebp() ? 'image/webp' : 'image/jpeg';
+        if (type === 'image/jpeg') { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); }
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(fr.img, R.sx, R.sy, R.cw, R.ch, 0, 0, w, h);
+        const blob = await new Promise(r => c.toBlob(r, type, IMG.q));
+        c.width = c.height = 0;
+        if (!blob) { fr.ok.disabled = false; toast('Could not prepare the photo — please try again.', 'bad'); return; }
+        const name = (S.file.name || 'photo').replace(/\.[^.]+$/, '') + (type === 'image/webp' ? '.webp' : '.jpg');
+        frClose({
+            file: new File([blob], name, { type, lastModified: Date.now() }),
+            state: { key: S.cfg.key || '', cx: S.cx, cy: S.cy, z: S.z },
+            w, h, circle: S.cfg.shape === 'circle', ratio
+        });
+    }
+
+    function initFramer() {
+        document.querySelectorAll('input[type="file"][data-crop]').forEach(inp => {
+            const field = inp.closest('.form-field') || inp.parentNode;
+            const out = document.createElement('div');
+            out.className = 'fr-result';
+            out.hidden = true;
+            out.setAttribute('aria-live', 'polite');
+            out.innerHTML = '<span class="fr-thumb"></span><span class="fr-res-txt"><b>Photo framed. Save to put it on the store.</b><small></small></span>' +
+                            '<button type="button" class="btn btn-ghost btn-sm" data-fr-again>Adjust again</button>';
+            inp.insertAdjacentElement('afterend', out);
+            let src = null, framed = null, state = null, thumbUrl = null;   // original photo, the framed upload, how it was framed
+
+            async function frame(file, keepState, fromPicker) {
+                const res = await openFramer(inp, file, keepState ? state : null);
+                if (!res) {
+                    if (fromPicker) {                                         // picked a new file, then cancelled
+                        if (framed) { const d = new DataTransfer(); d.items.add(framed); inp.files = d.files; }
+                        else inp.value = '';
+                    }
+                    return;
+                }
+                src = file; framed = res.file; state = res.state;
+                const d = new DataTransfer(); d.items.add(framed); inp.files = d.files;
+                if (thumbUrl) URL.revokeObjectURL(thumbUrl);
+                thumbUrl = URL.createObjectURL(framed);
+                const th = out.querySelector('.fr-thumb');
+                th.style.backgroundImage = 'url("' + thumbUrl + '")';
+                th.style.setProperty('--r', res.ratio);
+                out.classList.toggle('is-circle', res.circle);
+                out.querySelector('small').textContent = res.w + ' × ' + res.h + ' px · uploads as ' + fmtSize(framed.size);
+                out.hidden = false;
+                const rm = field.querySelector('input[name="remove_image"]');
+                if (rm) rm.checked = false;
+            }
+            inp.addEventListener('change', () => {
+                const f = inp.files && inp.files[0];
+                if (!f) { src = framed = state = null; out.hidden = true; return; }
+                if (f === framed) return;
+                if (!/^image\//.test(f.type)) return;                       // not a photo: the server explains
+                frame(f, false, true);
+            });
+            out.querySelector('[data-fr-again]').addEventListener('click', () => { if (src) frame(src, true, false); });
+            // re-frame the photo that is already saved, without choosing the file again
+            field.querySelectorAll('[data-crop-current]').forEach(b => b.addEventListener('click', async () => {
+                b.disabled = true;
+                try {
+                    const r = await fetch(b.getAttribute('data-crop-current'), { credentials: 'same-origin' });
+                    const blob = r.ok ? await r.blob() : null;
+                    if (!blob || !/^image\/(jpeg|png|webp)$/.test(blob.type)) throw new Error('not a photo');
+                    await frame(new File([blob], 'photo.' + blob.type.split('/')[1], { type: blob.type }), false, false);
+                } catch (e) {
+                    toast('Could not open the saved photo. Please choose the file again instead.', 'bad');
+                }
+                b.disabled = false;
+            }));
+            // banners: the shape depends on "Where", so frame again when that changes
+            let by = null;
+            try { by = JSON.parse(inp.dataset.crop).by || null; } catch (e) { /* none */ }
+            const sel = by && inp.form ? inp.form.elements[by] : null;
+            if (sel) sel.addEventListener('change', () => { if (src) frame(src, false, false); });
         });
     }
 
@@ -498,7 +818,7 @@
         });
     }
 
-    document.addEventListener('DOMContentLoaded', () => { initImageUploader(); initSingleCompress(); initTableCards(); });
+    document.addEventListener('DOMContentLoaded', () => { initImageUploader(); initSingleCompress(); initFramer(); initTableCards(); });
 
     window.AGAdmin = { toast, post, openModal, closeModal, confirm: askConfirm, openSearch: openPal };
 })();

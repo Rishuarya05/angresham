@@ -261,6 +261,12 @@
 .loom-cta { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; font-weight: 600; letter-spacing: .06em; color: #F3D9A0; }
 .loom-cta svg { transition: transform .4s ease; }
 .loom-card:hover .loom-cta svg { transform: translateX(6px); }
+/* a card with a photo (Admin → Homepage sections → The Art of the Loom); cards without one look as before */
+.loom-photo { position: absolute; inset: 0; z-index: -2; background-size: cover; background-position: center; transition: transform 1.4s cubic-bezier(.2,.8,.2,1); }
+.loom-card.has-photo::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(0deg, rgba(25,6,12,.9) 0%, rgba(25,6,12,.6) 36%, rgba(25,6,12,.12) 66%, transparent 85%); }
+.loom-card.has-photo .loom-mandala { display: none; }
+.loom-card.has-photo:hover .loom-photo { transform: scale(1.06); }
+@media (prefers-reduced-motion: reduce) { .loom-photo { transition: none; } .loom-card.has-photo:hover .loom-photo { transform: none; } }
 @media (min-width: 900px) {
     .loom-grid { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); overflow: visible; }
     .loom-card { min-height: 420px; }

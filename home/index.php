@@ -1,6 +1,7 @@
 <?php
 /** AngResham — Home Page */
 require_once __DIR__ . '/../config/config.php';
+require_once ROOT_PATH . '/includes/home-sections.php';   // Best Sellers / Occasion tiles / bridal edit: automatic or hand-picked
 
 // ---- Data ----
 $cats = db()->query(
@@ -10,10 +11,7 @@ $cats = db()->query(
 
 $arrivals = fetch_products("WHERE p.status='active' ORDER BY p.created_at DESC, p.id DESC", [], 8);
 
-$best = fetch_products("WHERE p.status='active' AND p.is_featured=1 ORDER BY p.updated_at DESC", [], 8);
-if (count($best) < 4) {
-    $best = fetch_products("WHERE p.status='active' ORDER BY p.selling_price DESC", [], 8);
-}
+$best = home_best_products();   // Admin → Homepage sections (automatic: Featured sarees)
 
 // Hero slider — active top banners (fall back to a single elegant slide)
 $bannerLive  = "status='active' AND (starts_at IS NULL OR starts_at <= NOW()) AND (ends_at IS NULL OR ends_at > NOW())";
@@ -37,34 +35,18 @@ $offerCoupon = db()->query(
 
 $freeShipAbove = (int)get_setting('free_shipping_above', 1499);
 
-// Weaving traditions (editorial section)
-$weaves = [
-    ['name' => 'Banarasi',    'region' => 'Varanasi · Uttar Pradesh',   'tone' => 'maroon',
-     'text' => 'Mughal-inspired brocades woven with shimmering zari — the heirloom of North Indian weddings.'],
-    ['name' => 'Kanjeevaram', 'region' => 'Kanchipuram · Tamil Nadu',   'tone' => 'plum',
-     'text' => 'Rich mulberry silk with bold contrast borders, interlocked by hand to last a lifetime.'],
-    ['name' => 'Chanderi',    'region' => 'Chanderi · Madhya Pradesh',  'tone' => 'rose',
-     'text' => 'Sheer, feather-light weaves scattered with delicate buttis for graceful daytime elegance.'],
-    ['name' => 'Paithani',    'region' => 'Paithan · Maharashtra',      'tone' => 'gold',
-     'text' => 'Peacock and lotus motifs in lustrous silk, with a pallu that glows as it catches the light.'],
-];
+// Weaving traditions (editorial "Art of the Loom" cards) — Admin → Homepage sections → The Art of the Loom.
+// The original four cards until the admin edits them; no cards = section hidden.
+$weaves = loom_cards();
 
-// Shop by occasion (uses the category photo as the tile background once one is uploaded)
+// Shop by occasion (uses the category photo as the tile background once one is uploaded).
+// Admin → Homepage sections: the built-in five tiles, or categories the admin picks.
 $catBySlug = [];
 foreach ($cats as $c) { $catBySlug[$c['slug']] = $c; }
-$occasions = [
-    ['Bridal',         'For the bride & her family',     'wedding-sarees',  'maroon'],
-    ['Banarasi',       'Festive & wedding favourites',   'banarasi-sarees', 'gold'],
-    ['Soirée',         'Cocktail & party evenings',      'party-wear',      'plum'],
-    ['Heirloom Silks', 'Pure silks to pass down',        'silk-sarees',     'rose'],
-    ['Everyday Grace', 'Breathable cottons for daily wear', 'daily-wear',   'sage'],
-];
+$occasions = home_occasion_tiles($cats);
 
-// Bridal trousseau collage — featured / wedding sarees
-$bridal = [];
-try {
-    $bridal = fetch_products("WHERE p.status='active' AND (c.slug = 'wedding-sarees' OR p.is_featured = 1) ORDER BY p.is_featured DESC, p.created_at DESC", [], 3);
-} catch (Throwable $e) { $bridal = []; }
+// Bridal trousseau collage — the admin's picks, topped up with Featured / wedding sarees
+$bridal = home_bridal_products();
 
 // Words from our patrons — real, approved 4–5★ reviews only (section hidden when there are none)
 $patrons = [];
@@ -238,7 +220,7 @@ require_once __DIR__ . '/../includes/header.php';
             <h2 data-split-reveal>Dressed for the <em>Occasion</em></h2>
             <div class="zari"><i></i></div>
         </div>
-        <div class="occ-grid">
+        <div class="occ-grid occ-n<?= count($occasions) ?>">
             <?php foreach ($occasions as $k => [$title, $caption, $slug, $tone]):
                 $cimg = trim((string)($catBySlug[$slug]['image_url'] ?? '')); ?>
                 <a class="occ-tile occ--<?= e($tone) ?><?= $cimg !== '' ? ' has-photo' : '' ?>" href="<?= url('products/?category=' . rawurlencode($slug)) ?>" data-curtain data-tilt>
@@ -361,6 +343,7 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </section>
 
+<?php if ($weaves): ?>
 <!-- The Art of the Loom -->
 <section class="section lx-loom">
     <div class="container">
@@ -370,14 +353,15 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="zari"><i></i></div>
         </div>
         <div class="loom-grid">
-            <?php foreach ($weaves as $k => $w): ?>
-                <a class="loom-card loom--<?= e($w['tone']) ?> reveal" href="<?= url('search/?q=' . rawurlencode($w['name'])) ?>">
+            <?php foreach ($weaves as $k => $w): $wimg = $w['image']; ?>
+                <a class="loom-card loom--<?= e($w['tone']) ?><?= $wimg !== '' ? ' has-photo' : '' ?> reveal" href="<?= e(loom_card_href($w)) ?>">
+                    <?php if ($wimg !== ''): ?><span class="loom-photo" style="background-image:url('<?= e(image_url($wimg, $w['name'])) ?>')"></span><?php endif; ?>
                     <?= lx_mandala('loom-mandala') ?>
                     <span class="loom-num">0<?= $k + 1 ?></span>
                     <span class="loom-body">
-                        <span class="loom-region"><?= e($w['region']) ?></span>
+                        <?php if ($w['region'] !== ''): ?><span class="loom-region"><?= e($w['region']) ?></span><?php endif; ?>
                         <span class="loom-name"><?= e($w['name']) ?></span>
-                        <span class="loom-text"><?= e($w['text']) ?></span>
+                        <?php if ($w['text'] !== ''): ?><span class="loom-text"><?= e($w['text']) ?></span><?php endif; ?>
                         <span class="loom-cta">Explore
                             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
                         </span>
@@ -387,6 +371,7 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
     </div>
 </section>
+<?php endif; ?>
 
 <!-- From the loom to your door — the journey -->
 <section class="section journey" data-inview>

@@ -6,8 +6,11 @@ require_login('profile/address.php');
 $user = current_user();
 $uid  = (int)$user['id'];
 
-$flash = '';
+// Every POST ends in a redirect back here (Post/Redirect/Get), so a refresh never re-sends the form.
+$flash = (string)($_SESSION['address_flash'] ?? '');
+unset($_SESSION['address_flash']);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $flash = '';
     $action = $_POST['action'] ?? '';
     if (!verify_csrf($_POST['csrf'] ?? '')) {
         $flash = 'Session expired. Please try again.';
@@ -34,6 +37,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         db()->prepare("UPDATE addresses SET is_default = 1 WHERE id = ? AND user_id = ?")->execute([(int)$_POST['id'], $uid]);
         $flash = 'Default address updated.';
     }
+    $_SESSION['address_flash'] = $flash;
+    redirect('profile/address.php');
 }
 
 $addr = db()->prepare("SELECT * FROM addresses WHERE user_id = ? AND status='active' ORDER BY is_default DESC, id DESC");

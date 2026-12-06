@@ -4,6 +4,14 @@ require_once __DIR__ . '/../config/config.php';
 
 $email = normalize_email((string)($_POST['email'] ?? $_GET['email'] ?? ''));
 $done = false; $error = ''; $devLink = '';
+// After a request we redirect back here (Post/Redirect/Get), so a refresh never re-sends the form
+// (or another email).
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' && !empty($_SESSION['forgot_sent'])) {
+    $done    = true;
+    $email   = (string)($_SESSION['forgot_sent']['email'] ?? '');
+    $devLink = (string)($_SESSION['forgot_sent']['dev'] ?? '');
+}
+unset($_SESSION['forgot_sent']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!verify_csrf($_POST['csrf'] ?? '')) {
@@ -16,6 +24,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $devLink = dev_link_notice(send_password_reset_email($u), 'reset link');
         }
         $done = true; // same answer whether or not the email exists
+        $_SESSION['forgot_sent'] = ['email' => $email, 'dev' => $devLink];
+        redirect('profile/forgot-password.php');
     }
 }
 

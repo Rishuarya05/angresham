@@ -8,11 +8,19 @@ $user = current_user();
 if (!$user) { redirect('profile/logout.php'); }
 
 $errors = []; $saved = ''; $devLink = '';
+// A successful save redirects back here (Post/Redirect/Get) so a refresh never re-sends the form;
+// errors stay on the posted page so the typed values aren't lost.
+if (!empty($_SESSION['edit_saved'])) {
+    $saved   = (string)($_SESSION['edit_saved']['msg'] ?? '');
+    $devLink = (string)($_SESSION['edit_saved']['dev'] ?? '');
+}
+unset($_SESSION['edit_saved']);
 $name  = $user['full_name'] ?? '';
 $phone = $user['phone'] ?? '';
 $email = $user['email'] ?? '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $saved = ''; $devLink = '';
     $action = $_POST['action'] ?? 'details';
 
     if (!verify_csrf($_POST['csrf'] ?? '')) {
@@ -64,6 +72,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $saved  .= ' To switch your email to ' . $newEmail . ', open the confirmation link we just sent there.';
             }
         }
+    }
+    if ($saved !== '' && !$errors) {
+        $_SESSION['edit_saved'] = ['msg' => $saved, 'dev' => $devLink];
+        redirect('profile/edit.php');
     }
 }
 

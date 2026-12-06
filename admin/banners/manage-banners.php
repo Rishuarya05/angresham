@@ -94,6 +94,27 @@ if (($eid = (int)($_GET['edit'] ?? $_POST['id'] ?? 0)) > 0) { $st = db()->prepar
 $banners = db()->query("SELECT * FROM banners ORDER BY FIELD(position,'home_top','home_middle') , sort_order, id")->fetchAll();
 $fv = fn($k, $d = '') => $_SERVER['REQUEST_METHOD'] === 'POST' ? (string)($_POST[$k] ?? $d) : (string)($editing[$k] ?? $d);
 $dt = fn($k) => ($x = $fv($k)) !== '' ? date('Y-m-d\TH:i', strtotime($x)) : '';
+// Photo framer (admin.js): the frame takes the shape of the spot chosen under "Where".
+// Hero slides fill the screen width (shown from the right edge on phones); the offer band photo fills its right side.
+$cropCfg = [
+    'by' => 'position',
+    'home_top' => [
+        'ratio' => 2.3, 'max' => PHOTO_MAX_BANNER, 'title' => 'Frame the hero slide photo',
+        'guide' => ['ratio' => 1.3, 'align' => 'right', 'label' => 'Phones show this part'],
+        'previews' => [
+            ['kind' => 'hero', 'label' => 'On a computer', 'ratio' => 2.15, 'width' => 380, 'px' => 1, 'py' => 0.5],
+            ['kind' => 'hero', 'label' => 'On a phone', 'ratio' => 1.3, 'width' => 160, 'px' => 1, 'py' => 0.5, 'phone' => true],
+        ],
+    ],
+    'home_middle' => [
+        'ratio' => 1.6, 'max' => 1200, 'title' => 'Frame the offer band photo',
+        'guide' => ['ratio' => 0.5, 'align' => 'center', 'label' => 'Phones show this part'],
+        'previews' => [
+            ['kind' => 'offer', 'label' => 'On a computer', 'ratio' => 4.25, 'width' => 420],
+            ['kind' => 'offer', 'label' => 'On a phone', 'ratio' => 1.33, 'width' => 200, 'phone' => true],
+        ],
+    ],
+];
 
 $admin_title      = 'Banners';
 $admin_active     = 'banners';
@@ -101,7 +122,7 @@ $admin_subtitle   = 'Hero slides and the offer band on your homepage. No live he
 $admin_breadcrumb = [['Dashboard', url('admin/dashboard.php')], ['Banners', null]];
 $admin_actions    = '<a class="btn btn-outline" target="_blank" rel="noopener" href="' . url('') . '">' . aico('external', 16) . ' View homepage</a>';
 $admin_help = [
-    ['image', '<b>Hero slider</b> banners appear at the top of the homepage (up to 5). Photos are compressed automatically.'],
+    ['image', '<b>Hero slider</b> banners appear at the top of the homepage (up to 5). After choosing a photo, <b>drag and zoom it</b> to frame it. You see how it looks on a computer and a phone.'],
     ['gift', 'The <b>offer band</b> shows your newest live promo code automatically.'],
     ['calendar', 'Use <b>Show from / Until</b> to schedule a banner for a sale.'],
 ];
@@ -157,10 +178,11 @@ require_once ROOT_PATH . '/includes/admin-header.php';
             </div>
             <div class="form-field" style="margin-top:12px;"><label>Photo</label>
                 <?php if ($editing && $editing['image_url'] && !str_contains($editing['image_url'], 'placeholder.php')): ?>
-                    <div class="cat-photo-now wide"><img src="<?= e(image_url($editing['image_url'])) ?>" alt=""><label class="form-check"><input type="checkbox" name="remove_image"> Remove photo</label></div>
+                    <div class="cat-photo-now wide"><img src="<?= e(image_url($editing['image_url'])) ?>" alt=""><label class="form-check"><input type="checkbox" name="remove_image"> Remove photo</label>
+                        <button type="button" class="btn btn-ghost btn-sm" data-crop-current="<?= e(image_url($editing['image_url'])) ?>"><?= aico('image', 15) ?> Adjust this photo</button></div>
                 <?php endif; ?>
-                <input type="file" name="image" accept="image/jpeg,image/png,image/webp" class="file-input" data-compress="<?= PHOTO_MAX_BANNER ?>">
-                <small class="hint">Optional, compressed before upload. Without a photo the slide uses the store's maroon-and-gold artwork.</small>
+                <input type="file" name="image" accept="image/jpeg,image/png,image/webp" class="file-input" data-compress="<?= PHOTO_MAX_BANNER ?>" data-crop="<?= e(json_encode($cropCfg)) ?>">
+                <small class="hint">Optional. Pick "Where" first, then choose a photo and frame it. Without a photo the slide uses the store's maroon-and-gold artwork.</small>
             </div>
             <div class="form-actions" style="margin-top:16px;"><button class="btn btn-primary"><?= aico('check', 16) ?> <?= $editing ? 'Save banner' : 'Add banner' ?></button></div>
         </form>

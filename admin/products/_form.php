@@ -69,7 +69,7 @@ $opt = fn($a, $b) => (string)$a === (string)$b ? ' selected' : '';
                     </select>
                 </div>
                 <div class="toggle-list">
-                    <label class="toggle-row"><span><b>Featured</b><small>Shown in Best Sellers and the bridal edit</small></span>
+                    <label class="toggle-row"><span><b>Featured</b><small>Shown in Best Sellers and the bridal edit (while those are on Automatic in Homepage sections)</small></span>
                         <span class="switch"><input type="checkbox" name="is_featured"<?= $v['is_featured'] ? ' checked' : '' ?>><span class="slider"></span></span></label>
                     <label class="toggle-row"><span><b>Blouse piece included</b><small>Shown in the product facts</small></span>
                         <span class="switch"><input type="checkbox" name="blouse_piece_available"<?= $v['blouse_piece_available'] ? ' checked' : '' ?>><span class="slider"></span></span></label>

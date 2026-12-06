@@ -6,7 +6,7 @@
    and a small "you're offline" page is shown when there is no internet.
    ===================================================== */
 'use strict';
-const VERSION = 'ag-v2';
+const VERSION = 'ag-v3';
 const SCOPE = self.registration.scope;              // e.g. https://shop.com/ or http://localhost/Angresham-main/
 const OFFLINE_URL = SCOPE + 'offline.html';
 const STATIC_CACHE = VERSION + '-static';

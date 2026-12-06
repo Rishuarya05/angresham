@@ -14,6 +14,13 @@ $name  = trim((string)($_POST['full_name'] ?? ''));
 $email = normalize_email((string)($_POST['email'] ?? ''));
 $phone = preg_replace('/\D/', '', (string)($_POST['phone'] ?? ''));
 $errors = []; $sentTo = ''; $devLink = ''; $phoneNote = '';
+// "We've emailed you a link" is shown after a redirect (Post/Redirect/Get), so a refresh never re-sends the form
+// (or another email).
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' && !empty($_SESSION['register_sent'])) {
+    $sentTo  = (string)($_SESSION['register_sent']['to'] ?? '');
+    $devLink = (string)($_SESSION['register_sent']['dev'] ?? '');
+}
+unset($_SESSION['register_sent']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password = (string)($_POST['password'] ?? '');
@@ -70,6 +77,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (db()->inTransaction()) { db()->rollBack(); }
             // Two people submitting the same email at the same moment ends here (unique email).
             $errors[] = 'We couldn\'t create your account right now. Please try again.';
+        }
+        if ($sentTo !== '' && !$errors) {
+            $_SESSION['register_sent'] = ['to' => $sentTo, 'dev' => $devLink];
+            redirect('profile/register.php' . ($next !== 'profile/' ? '?next=' . rawurlencode($next) : ''));
         }
     }
 }

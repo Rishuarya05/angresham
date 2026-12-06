@@ -75,13 +75,22 @@ $cats = db()->query(
        FROM categories c ORDER BY sort_order, id"
 )->fetchAll();
 $fv = fn($k, $d = '') => $_SERVER['REQUEST_METHOD'] === 'POST' ? (string)($_POST[$k] ?? $d) : (string)($editing[$k] ?? $d);
+// Photo framer (admin.js): the photo is framed as a square inside the homepage circle before upload.
+$cropCfg = [
+    'ratio' => 1, 'shape' => 'circle', 'max' => PHOTO_MAX_CATEGORY,
+    'title' => 'Frame the category photo',
+    'previews' => [
+        ['kind' => 'circle', 'label' => 'Homepage · computer', 'size' => 144],
+        ['kind' => 'circle', 'label' => 'Homepage · phone', 'size' => 85],
+    ],
+];
 
 $admin_title      = 'Categories';
 $admin_active     = 'categories';
 $admin_subtitle   = 'Live categories appear in “Shop by Category” on the homepage and in the Shop menu, in sort order.';
 $admin_breadcrumb = [['Dashboard', url('admin/dashboard.php')], ['Products', url('admin/products/manage-products.php')], ['Categories', null]];
 $admin_help = [
-    ['image', 'Upload a square photo — it becomes the round image in "Shop by Category". It is compressed automatically.'],
+    ['image', 'Choose a photo, then <b>drag and zoom it inside the circle</b>. "Shop by Category" shows exactly what you framed. A saved photo can be re-framed with <b>Adjust this photo</b>.'],
     ['settings', '<b>Sort order</b> decides the order on the homepage and in the Shop menu (lower first).'],
     ['eye', 'Hidden categories disappear from the store; their sarees stay in the catalogue.'],
 ];
@@ -127,10 +136,11 @@ require_once ROOT_PATH . '/includes/admin-header.php';
                     <div class="cat-photo-now">
                         <img src="<?= e(image_url($editing['image_url'], $editing['name'])) ?>" alt="">
                         <label class="form-check"><input type="checkbox" name="remove_image"> Remove this photo</label>
+                        <button type="button" class="btn btn-ghost btn-sm" data-crop-current="<?= e(image_url($editing['image_url'], $editing['name'])) ?>"><?= aico('image', 15) ?> Adjust this photo</button>
                     </div>
                 <?php endif; ?>
-                <input type="file" name="image" accept="image/jpeg,image/png,image/webp" class="file-input" data-compress="<?= PHOTO_MAX_CATEGORY ?>">
-                <small class="hint">A square photo of one saree works best — it is compressed before upload. Without a photo the store shows a coloured monogram.</small>
+                <input type="file" name="image" accept="image/jpeg,image/png,image/webp" class="file-input" data-compress="<?= PHOTO_MAX_CATEGORY ?>" data-crop="<?= e(json_encode($cropCfg)) ?>">
+                <small class="hint">After choosing a photo you can drag and zoom it inside the circle. The homepage shows exactly that. Without a photo the store shows a coloured monogram.</small>
             </div>
             <div class="form-actions" style="margin-top:16px;"><button class="btn btn-primary"><?= aico('check', 16) ?> <?= $editing ? 'Save category' : 'Add category' ?></button></div>
         </form>

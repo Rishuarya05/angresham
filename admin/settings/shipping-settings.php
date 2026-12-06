@@ -5,12 +5,14 @@ require_once ROOT_PATH . '/includes/auth.php';
 require_once ROOT_PATH . '/includes/shiprocket.php';
 require_admin();
 
-$flash = ''; $flashType = 'ok';
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf($_POST['csrf'] ?? '')) {
-    if (($_POST['action'] ?? '') === 'reset_token') {
+// Every save redirects back here with a one-time message (Post/Redirect/Get), so a refresh never re-sends the form.
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!verify_csrf($_POST['csrf'] ?? '')) {
+        $_SESSION['admin_flash'] = ['bad', 'Your session expired — please try again.'];
+    } elseif (($_POST['action'] ?? '') === 'reset_token') {
         set_setting('shiprocket_token', '', 'text', 'shipping');
         set_setting('shiprocket_token_expiry', '0', 'number', 'shipping');
-        $flash = 'Shiprocket sign-in token cleared. A fresh one is fetched on the next request.';
+        $_SESSION['admin_flash'] = ['ok', 'Shiprocket sign-in token cleared. A fresh one is fetched on the next request.'];
     } else {
         $free   = max(0, (int)($_POST['free_shipping_above'] ?? 1499));
         $charge = max(0, (int)($_POST['shipping_charge'] ?? 79));
@@ -18,8 +20,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf($_POST['csrf'] ?? '')) 
         set_setting('shipping_charge', (string)$charge, 'number', 'shipping');
         set_setting('return_days', (string)max(0, min(60, (int)($_POST['return_days'] ?? 7))), 'number', 'shipping');
         set_setting('shiprocket_enabled', isset($_POST['shiprocket_enabled']) ? 'true' : 'false', 'boolean', 'shipping');
-        $flash = 'Shipping settings saved — the store, cart and checkout use the new values right away.';
+        $_SESSION['admin_flash'] = ['ok', 'Shipping settings saved — the store, cart and checkout use the new values right away.'];
     }
+    redirect('admin/settings/shipping-settings.php');
 }
 
 $cfg = sr_config();
@@ -34,7 +37,6 @@ $admin_breadcrumb = [['Dashboard', url('admin/dashboard.php')], ['Settings', url
 require_once ROOT_PATH . '/includes/admin-header.php';
 require ROOT_PATH . '/admin/settings/_nav.php';
 ?>
-<?php if ($flash): ?><div class="alert <?= $flashType ?>"><?= e($flash) ?></div><?php endif; ?>
 <form method="post" class="panel">
     <?= csrf_field() ?>
     <div class="panel-head"><h3>Delivery charges &amp; returns</h3></div>

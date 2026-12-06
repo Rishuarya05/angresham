@@ -1,8 +1,12 @@
 <?php
 require_once __DIR__ . '/../config/config.php';
 
-$sent = false; $error = '';
+// After a successful send we redirect here (Post/Redirect/Get), so a refresh never re-sends the form
+// and the browser never shows "Confirm Form Resubmission".
+$sent = !empty($_SESSION['contact_sent']); $error = '';
+unset($_SESSION['contact_sent']);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $sent = false;
     $name = trim($_POST['name'] ?? '');
     $phone = preg_replace('/\D/', '', $_POST['phone'] ?? '');
     $email = trim($_POST['email'] ?? '');
@@ -43,6 +47,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (Throwable $e) {
             $error = 'Sorry, we could not send your message right now. Please try again in a moment.';
         }
+    }
+    if ($sent) {
+        $_SESSION['contact_sent'] = true;
+        redirect('legal/contact.php');
     }
 }
 
