@@ -87,12 +87,19 @@ require_once __DIR__ . '/../includes/header.php';
 <!-- Announcement strip -->
 <div class="announce">
     <div class="announce-track">
-        <?php /* 4 copies: desktop hides the shipping/COD lines (the utility bar above already says them), so the loop needs more length */
-        for ($i = 0; $i < 4; $i++): ?>
-            <span class="mobile-only">✦ Free shipping above <?= money($freeShipAbove) ?></span>
-            <?php if (cod_enabled()): ?><span class="mobile-only">✦ Cash on Delivery available</span><?php endif; ?>
-            <span>✦ Easy <?= (int)return_window_days() ?>-day returns</span>
-            <span>✦ Handpicked premium sarees</span>
+        <?php /* Two identical halves; the track slides exactly one half, so the loop is seamless.
+                 Each half repeats the lines enough times to be wider than even a very wide screen
+                 (desktop hides the shipping/COD lines — the utility bar above already says them),
+                 so the strip is never left empty. assets/js/home.js sets the speed from the real width. */
+        for ($half = 0; $half < 2; $half++): ?>
+            <div class="announce-group"<?= $half ? ' aria-hidden="true"' : '' ?>>
+                <?php for ($i = 0; $i < 8; $i++): ?>
+                    <span class="mobile-only">✦ Free shipping above <?= money($freeShipAbove) ?></span>
+                    <?php if (cod_enabled()): ?><span class="mobile-only">✦ Cash on Delivery available</span><?php endif; ?>
+                    <span>✦ Easy <?= (int)return_window_days() ?>-day returns</span>
+                    <span>✦ Handpicked premium sarees</span>
+                <?php endfor; ?>
+            </div>
         <?php endfor; ?>
     </div>
 </div>

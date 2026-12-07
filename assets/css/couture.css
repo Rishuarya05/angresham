@@ -426,6 +426,11 @@ h1, h2 { font-weight: 500; letter-spacing: -.005em; }
 .ft-social svg { width: 18px; height: 18px; }
 .footer-grid a.ft-wa { display: inline-flex; align-items: center; gap: 8px; }
 .ft-wa svg { width: 16px; height: 16px; fill: #25D366; flex: none; }
+.ft-social a.ft-social-wa { color: #25D366; border-color: rgba(37, 211, 102, .55); }
+.ft-social a.ft-social-wa:hover { background: #25D366; color: #fff; }
+.ft-social-wa svg { fill: currentColor; }
+.util-links a.util-wa { display: inline-flex; align-items: center; gap: 6px; }
+.util-wa svg { width: 13px; height: 13px; fill: #25D366; flex: none; }
 .ft-pay { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 26px; }
 .ft-pay-label { font-size: 10.5px; letter-spacing: .24em; text-transform: uppercase; color: var(--gold-soft); margin-right: 6px; }
 .pay-chip { font-size: 11px; letter-spacing: .06em; color: #F3E3D8; padding: 5px 11px; border-radius: 6px; border: 1px solid rgba(217, 190, 130, .35); background: rgba(255, 255, 255, .03); }

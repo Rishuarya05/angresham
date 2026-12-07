@@ -19,15 +19,18 @@
 }
 .announce-track {
     display: flex;
-    gap: 38px;
     white-space: nowrap;
     width: max-content;
     padding: 8px 0;
-    animation: announce 28s linear infinite;
+    will-change: transform;
+    backface-visibility: hidden;
+    animation: announce 110s linear infinite;   /* home.js sets the exact time from the width (steady ~32 px/s) */
 }
-.announce-track span { opacity: .92; }
-@keyframes announce { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-@media (max-width: 899.98px) { .announce-track { animation-duration: 56s; } } /* phones show all 4 lines × 4 copies — same speed as before */
+/* Two identical halves with no gap between them: sliding by -50% lands exactly on the start of the second half */
+.announce-group { display: flex; flex: none; }
+.announce-group span { opacity: .92; padding-right: 38px; }
+@keyframes announce { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
+@media (max-width: 899.98px) { .announce-track { animation-duration: 150s; } }
 
 /* ---------- Hero ---------- */
 .hero2 { position: relative; overflow: hidden; background: var(--cream-2); isolation: isolate; }

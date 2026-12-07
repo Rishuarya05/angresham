@@ -51,6 +51,9 @@ $lotus = lx_lotus();
         <nav class="util-links" aria-label="Help">
             <a href="<?= url('orders/track-order.php') ?>">Track Order</a>
             <a href="<?= url('legal/contact.php') ?>">Contact</a>
+            <?php if (whatsapp_configured()): // help number from Admin → Settings → Website ?>
+                <a class="util-wa" href="<?= e(whatsapp_link('Hello AngResham, I need help.')) ?>" target="_blank" rel="noopener" title="Chat on WhatsApp"><?= wa_icon_svg('') ?> WhatsApp</a>
+            <?php endif; ?>
             <a href="<?= url('legal/return-refund-policy.php') ?>">Returns</a>
             <?php if (is_logged_in()): ?>
                 <a href="<?= url('profile/') ?>">My Account</a>

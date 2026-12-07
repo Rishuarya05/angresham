@@ -3,6 +3,24 @@
     'use strict';
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+    /* ---------- announcement strip: same steady speed on every screen ---------- */
+    (function () {
+        var track = document.querySelector('.announce-track');
+        var group = track && track.querySelector('.announce-group');
+        if (!track || !group) return;
+        var SPEED = 32;                    // pixels per second
+        var lastW = 0, timer;
+        function size() {
+            var w = group.offsetWidth;     // one half = the distance travelled per loop
+            if (!w || w === lastW) return;
+            lastW = w;
+            track.style.animationDuration = (w / SPEED).toFixed(1) + 's';
+        }
+        size();
+        window.addEventListener('load', size);   // web fonts can change the width
+        window.addEventListener('resize', function () { clearTimeout(timer); timer = setTimeout(size, 200); });
+    })();
+
     /* ---------- split hero headline into animated words ---------- */
     document.querySelectorAll('[data-split]').forEach(function (h) {
         var words = h.textContent.trim().split(/\s+/);
