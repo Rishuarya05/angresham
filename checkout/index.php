@@ -125,8 +125,8 @@ include __DIR__ . '/../includes/page-hero.php';
                             <input type="radio" name="payment_method" value="razorpay" checked>
                             <span>
                                 <span class="rc-title">Razorpay Online Payment <span class="pill ok">Recommended</span></span>
-                                <span class="rc-sub">Pay securely using UPI, Card, Net Banking</span>
-                                <span class="pay-logos">VISA · Mastercard · UPI · and more</span>
+                                <span class="rc-sub">UPI, debit / credit cards, net banking, wallets, EMI and Pay Later</span>
+                                <span class="pay-logos">UPI · VISA · Mastercard · RuPay · Net Banking · Wallets · EMI</span>
                             </span>
                         </label>
                         <?php endif; ?>

@@ -15,7 +15,7 @@
 
 <h2>Orders</h2>
 <ul>
-    <li>A Cash on Delivery order is confirmed when placed; an online order is confirmed once the payment succeeds. You will receive a confirmation by email (if you gave one) and on the order page.</li>
+    <li>All orders are prepaid. An order is confirmed once the payment succeeds. You will receive a confirmation by email (if you gave one) and on the order page.</li>
     <li>We may refuse or cancel an order if the saree is no longer available, if delivery is not possible to your pincode, or if the order looks fraudulent. Any amount paid is refunded in full.</li>
 </ul>
 
@@ -23,7 +23,7 @@
 <p>You can cancel an order yourself — from <a href="<?= url('orders/track-order.php') ?>">Track Order</a> or My Orders — any time <strong>before it is handed to the courier</strong>, at no charge. Online payments are refunded to the original payment method. Once shipped, an order can no longer be cancelled, but you may return it under our <a href="<?= url('legal/return-refund-policy.php') ?>">Cancellation, Return &amp; Refund Policy</a>.</p>
 
 <h2>Payment</h2>
-<p>Online payments are processed securely by <strong>Razorpay</strong> (UPI, cards, net banking, wallets). Cash on Delivery is available on eligible orders; please keep the exact amount ready for the courier.</p>
+<p>All orders are prepaid. Payments are processed securely by <strong>Razorpay</strong> — UPI, debit / credit cards, net banking, wallets, EMI and Pay Later. Cash on Delivery is not available.</p>
 
 <h2>Shipping &amp; delivery</h2>
 <p>We ship across India. Timelines and charges are explained in our <a href="<?= url('legal/shipping-policy.php') ?>">Shipping Policy</a>. Risk in the goods passes to you on delivery.</p>

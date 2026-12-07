@@ -221,7 +221,7 @@ $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
                 <!-- Trust -->
                 <ul class="pd-trust">
                     <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.5 8 8 11 4.5-3 8-6 8-11V5z"/><path d="m9 12 2 2 4-4"/></svg>Quality checked</li>
-                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="6" width="15" height="12" rx="2"/><path d="M17 10h3l2 3v3h-5"/></svg>Cash on Delivery</li>
+                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="6" width="15" height="12" rx="2"/><path d="M17 10h3l2 3v3h-5"/></svg>Secure online payment</li>
                     <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><?= $returnDays ?>-day returns</li>
                     <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M1 6h13v10H1zM14 9h4l3 3v4h-7"/><circle cx="5.5" cy="18" r="1.6"/><circle cx="17.5" cy="18" r="1.6"/></svg>Free above <?= money($freeShipAbove) ?></li>
                 </ul>
@@ -260,7 +260,7 @@ $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
                 <p><?= e($product['care_instructions'] ?: 'We recommend dry cleaning for silk and zari sarees. Store folded in a muslin cloth, away from direct sunlight, and refold occasionally to protect the zari.') ?></p>
             </div>
             <div class="pd-panel" role="tabpanel" id="panel-ship" aria-labelledby="tab-ship" hidden>
-                <p>Free shipping on orders above <?= money($freeShipAbove) ?>; a flat <?= money($shipCharge) ?> below that. Cash on Delivery is available across India.</p>
+                <p>Free shipping on orders above <?= money($freeShipAbove) ?>; a flat <?= money($shipCharge) ?> below that. All orders are prepaid — pay securely online with UPI, debit / credit cards, net banking, wallets, EMI and Pay Later.</p>
                 <p>Every saree is quality-checked before dispatch, and you'll receive tracking details as soon as it ships.</p>
             </div>
             <div class="pd-panel" role="tabpanel" id="panel-ret" aria-labelledby="tab-ret" hidden>

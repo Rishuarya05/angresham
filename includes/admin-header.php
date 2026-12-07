@@ -37,7 +37,7 @@ $attentionTotal = $newEnquiries + $pendingReviews + $openReturns + $toShip;
 // Launch checklist shown on the dashboard and settings until real credentials are in place
 $setupTodo = [];
 if (in_array($admin_active, ['dashboard', 'settings'], true)) {
-    if (!razorpay_ready())      { $setupTodo[] = 'Add live Razorpay keys in <code>config/razorpay-config.php</code> — until then checkout offers Cash on Delivery only.'; }
+    if (!razorpay_ready())      { $setupTodo[] = 'Add live Razorpay keys in <code>config/razorpay-config.php</code> — until then customers cannot place orders (the store is prepaid only — no Cash on Delivery).'; }
     if (!mail_ready())          { $setupTodo[] = 'Switch on email (Gmail) in <code>config/mail-config.php</code> — account, password-reset and order emails are only written to <code>logs/mail.log</code> for now.'; }
     if (!whatsapp_configured()) { $setupTodo[] = 'Add your WhatsApp number in <a href="' . url('admin/settings/website-settings.php') . '">Settings → Website</a> — WhatsApp buttons stay hidden until then.'; }
     if (password_verify('admin123', (string)($admin['password_hash'] ?? ''))) { $setupTodo[] = 'Change the default admin password in <a href="' . url('admin/settings/account.php') . '">Settings → My account</a>.'; }

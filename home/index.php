@@ -59,7 +59,7 @@ try {
 } catch (Throwable $e) { $patrons = []; }
 
 $page_title    = 'AngResham — Grace in Every Drape | Premium Sarees';
-$page_desc     = 'Shop handpicked premium sarees online — pure silk, Banarasi, Kanjeevaram, wedding, party and everyday sarees. Free shipping above ' . money($freeShipAbove) . ', Cash on Delivery and easy returns across India.';
+$page_desc     = 'Shop handpicked premium sarees online — pure silk, Banarasi, Kanjeevaram, wedding, party and everyday sarees. Free shipping above ' . money($freeShipAbove) . ', secure online payment and easy returns across India.';
 // Tells Google who the store is and that it has a search box
 $biz = business_info();
 $page_jsonld = [

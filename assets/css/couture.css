@@ -424,6 +424,8 @@ h1, h2 { font-weight: 500; letter-spacing: -.005em; }
 .ft-social a { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--gold-soft); border: 1px solid rgba(217, 190, 130, .4); transition: background .3s, color .3s, transform .4s var(--lx-ease); }
 .ft-social a:hover { background: var(--gold-soft); color: var(--maroon-dark); transform: translateY(-3px); }
 .ft-social svg { width: 18px; height: 18px; }
+.footer-grid a.ft-wa { display: inline-flex; align-items: center; gap: 8px; }
+.ft-wa svg { width: 16px; height: 16px; fill: #25D366; flex: none; }
 .ft-pay { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 26px; }
 .ft-pay-label { font-size: 10.5px; letter-spacing: .24em; text-transform: uppercase; color: var(--gold-soft); margin-right: 6px; }
 .pay-chip { font-size: 11px; letter-spacing: .06em; color: #F3E3D8; padding: 5px 11px; border-radius: 6px; border: 1px solid rgba(217, 190, 130, .35); background: rgba(255, 255, 255, .03); }

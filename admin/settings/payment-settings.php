@@ -7,19 +7,16 @@ require_admin();
 // Every save redirects back here with a one-time message (Post/Redirect/Get), so a refresh never re-sends the form.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $wantOnline = isset($_POST['razorpay_enabled']);
-    $wantCod    = isset($_POST['cod_enabled']);
     if (!verify_csrf($_POST['csrf'] ?? '')) {
         $_SESSION['admin_flash'] = ['bad', 'Your session expired — please try again.'];
-    } elseif (!$wantCod && !($wantOnline && razorpay_ready())) {
-        // Customers must always have at least one way to pay.
-        $_SESSION['admin_flash'] = ['bad', razorpay_ready()
-            ? 'Keep at least one payment method switched on — otherwise customers can\'t place orders.'
-            : 'Cash on Delivery has to stay on until Razorpay keys are added — it\'s the only way customers can pay right now.'];
+    } elseif (!$wantOnline) {
+        // Prepaid only: online payment is the one way customers can pay, so it can't be switched off.
+        $_SESSION['admin_flash'] = ['bad', 'Online payment has to stay on — the store takes prepaid orders only, so it is the only way customers can pay.'];
     } else {
-        set_setting('razorpay_enabled', $wantOnline ? 'true' : 'false', 'boolean', 'payment');
-        set_setting('cod_enabled', $wantCod ? 'true' : 'false', 'boolean', 'payment');
-        $_SESSION['admin_flash'] = ['ok', 'Payment settings saved. Checkout now shows: '
-               . implode(' and ', array_filter([online_payment_enabled() ? 'online payment' : '', cod_enabled() ? 'Cash on Delivery' : ''])) . '.'];
+        set_setting('razorpay_enabled', 'true', 'boolean', 'payment');
+        $_SESSION['admin_flash'] = razorpay_ready()
+            ? ['ok', 'Payment settings saved. Customers pay online — UPI, cards, net banking, wallets, EMI and Pay Later.']
+            : ['warn', 'Saved. Add your Razorpay keys (config/razorpay-config.local.php) — until then customers cannot place orders, because the store is prepaid only.'];
     }
     redirect('admin/settings/payment-settings.php');
 }
@@ -53,10 +50,9 @@ require ROOT_PATH . '/admin/settings/_nav.php';
     <div class="setting-row">
         <div class="sr-text">
             <b>Cash on Delivery</b>
-            <span>Customer pays the courier on delivery. Stock is reserved as soon as the order is placed.</span>
+            <span>Not offered — the store takes <b>prepaid orders only</b>. Older COD orders are still handled as usual.</span>
         </div>
-        <span class="badge ok">Ready</span>
-        <label class="switch"><input type="checkbox" name="cod_enabled" <?= cod_enabled() ? 'checked' : '' ?>><span class="slider"></span></label>
+        <span class="badge muted">Off</span>
     </div>
 
     <div class="form-actions" style="margin-top:18px;"><button class="btn btn-primary">Save payment settings</button></div>

@@ -31,3 +31,9 @@
 .contact-form label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--rose-gold); }
 .contact-form input, .contact-form textarea { border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; background: var(--cream); font-size: 14.5px; }
 .contact-form input:focus, .contact-form textarea:focus { outline: none; border-color: var(--rose-gold); box-shadow: var(--ring); background: #fff; }
+
+/* Numbered steps + the returns address (Cancellation & Returns page) */
+.legal-body ol { list-style: none; counter-reset: lstep; margin: 8px 0 14px; padding-left: 4px; }
+.legal-body ol > li { counter-increment: lstep; padding-left: 32px; }
+.legal-body ol > li::before { content: counter(lstep); width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center; background: var(--soft-pink); color: var(--maroon); font-size: 11.5px; font-weight: 600; top: 3px; }
+.legal-address { font-style: normal; margin: 10px 0 6px; padding: 14px 18px; border-left: 3px solid var(--gold); background: var(--soft-pink); border-radius: 0 12px 12px 0; line-height: 1.75; color: var(--ink); }

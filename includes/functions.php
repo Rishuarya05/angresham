@@ -1035,9 +1035,13 @@ function online_payment_enabled(): bool {
     return razorpay_ready() && get_setting('razorpay_enabled', 'true') !== 'false';
 }
 
-/** Cash on Delivery offered at checkout (Admin → Settings → Payment). */
+/**
+ * Cash on Delivery is NOT offered — the store takes prepaid orders only (owner's decision).
+ * Every page that mentions COD checks this, so checkout, header, homepage and FAQ all follow it.
+ * Older COD orders are still handled normally in the admin.
+ */
 function cod_enabled(): bool {
-    return get_setting('cod_enabled', 'true') !== 'false';
+    return false;
 }
 
 /**

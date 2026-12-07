@@ -6,7 +6,7 @@ $charge    = (int)get_setting('shipping_charge', 79);
 $days      = return_window_days();
 $faqs = [
     'Ordering & payment' => [
-        ['Which payment methods do you accept?', (online_payment_enabled() ? 'You can pay online with UPI, debit / credit cards, net banking and wallets through Razorpay, or choose ' : 'You can choose ') . (cod_enabled() ? 'Cash on Delivery — pay the courier when your saree arrives.' : 'online payment at checkout.')],
+        ['Which payment methods do you accept?', 'We take prepaid orders only — pay securely online through Razorpay with UPI (Google Pay, PhonePe, Paytm and others), debit / credit cards, net banking, wallets, EMI and Pay Later. Cash on Delivery is not available.'],
         ['Do I need an account to order?', 'No. You can check out as a guest with your phone number. Creating an account lets you see all your orders in one place, save a wishlist and write reviews.'],
         ['Is it safe to pay online?', 'Yes. Payments are handled by Razorpay, a PCI-DSS compliant gateway. We never see or store your card number, CVV or UPI PIN.'],
         ['Can I use a promo code?', 'Yes — enter it in the "Promo code" box at checkout and the discount appears in your total before you pay.'],
@@ -19,9 +19,10 @@ $faqs = [
     ],
     'Cancellations, returns & refunds' => [
         ['Can I cancel my order?', 'Yes — any time before it is handed to the courier. Open the order from Track Order or My Orders and tap "Cancel order". Online payments are refunded in full.'],
-        ['What is your return policy?', $days > 0 ? 'You can request a return within ' . $days . ' days of delivery if the saree is unused, with its tags, blouse piece and packaging. Request it from your order page.' : 'We don\'t accept change-of-mind returns at the moment, but damaged, defective or wrong items are always replaced or refunded.'],
+        ['What is your return policy?', 'We accept an exchange when the colour of the saree you received is completely different from the one you ordered, or when the fabric is defective' . ($days > 0 ? ' (let us know within ' . $days . ' days of delivery, from your order page)' : '') . '. Pack it securely in its original packaging and post it to the returns address on our Cancellation & Returns page; we pay or reimburse the return shipping. We can\'t accept returns for a change of mind.'],
+        ['How long does an exchange take?', 'Once your return reaches us, we inspect it and process your exchange. Please allow at least 2 days from the day we receive it. We\'ll email you as soon as it has been processed.'],
         ['When will I get my refund?', 'Online payments are refunded to the original method — usually visible within 5–7 working days after approval. Cash-on-Delivery refunds are sent by bank transfer or UPI within 7 working days.'],
-        ['My saree arrived damaged — what do I do?', 'Please contact us within 48 hours of delivery with photos. We\'ll arrange a free pickup and send a replacement or a full refund.'],
+        ['My saree arrived damaged or defective — what do I do?', 'Please contact us, ideally with a few photos of the saree and its packaging, and we\'ll arrange a refund or an exchange for you.'],
     ],
     'Our sarees' => [
         ['Does the saree come with a blouse piece?', 'Most of our sarees include an unstitched blouse piece — it\'s mentioned in the details of each product ("Blouse piece: Included").'],
@@ -47,7 +48,7 @@ require __DIR__ . '/_header.php';
 .faq-item[open] summary::after { transform: rotate(45deg); }
 .faq-item p { margin: 0 0 14px; }
 </style>
-<p>Can't find your answer? <a href="<?= url('legal/contact.php') ?>">Contact us</a> — we usually reply within one working day.</p>
+<p>Can't find your answer? <a href="<?= url('legal/contact.php') ?>">Contact us</a><?php if (whatsapp_configured()): ?> or <a href="<?= e(whatsapp_link('Hello AngResham, I need help.')) ?>" target="_blank" rel="noopener">chat with us on WhatsApp</a><?php endif; ?> — we usually reply within one working day.</p>
 <?php foreach ($faqs as $group => $items): ?>
     <div class="faq-group">
         <h2><?= e($group) ?></h2>

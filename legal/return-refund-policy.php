@@ -1,51 +1,62 @@
-<?php $legal_title = 'Cancellation, Return & Refund Policy'; require __DIR__ . '/_header.php'; $days = return_window_days(); ?>
-<p>We want you to love every AngResham saree. If plans change or something isn't right, here is exactly how cancellations, returns and refunds work.</p>
+<?php
+$legal_title   = 'Cancellation, Return & Refund Policy';
+$legal_updated = '8 December 2026';
+require __DIR__ . '/_header.php';
+$days = return_window_days();
+// Where customers post their returns (as given by the store owner).
+$returnAddress = ['AngResham', 'Attn: Returns', 'Champanagar, Ambedakar Nagar, Qasba Bhagalpur', 'Bihar 812004', 'India'];
+?>
+<p>Every AngResham saree is checked by hand before it leaves us. If something isn't right when it reaches you, here is exactly how cancellations, exchanges, returns and refunds work.</p>
 
 <h2>Cancelling an order</h2>
 <ul>
-    <li>You can cancel <strong>any time before your order is handed to the courier</strong> — open the order from <a href="<?= url('orders/track-order.php') ?>">Track Order</a> or My Orders and tap <strong>Cancel order</strong>. No questions, no charges.</li>
-    <li><strong>Cash on Delivery:</strong> nothing to pay or refund.</li>
-    <li><strong>Paid online:</strong> the full amount is refunded to your original payment method. We start the refund within 1 working day; it usually reaches your account within <strong>5–7 working days</strong>, depending on your bank.</li>
-    <li>Once the parcel has been picked up by the courier it can no longer be cancelled — but you can return it after delivery (below).</li>
+    <li>You can cancel <strong>any time before your order is handed to the courier</strong>: open the order from <a href="<?= url('orders/track-order.php') ?>">Track Order</a> or My Orders and tap <strong>Cancel order</strong>. No questions, no charges.</li>
+    <li>The full amount is refunded to your original payment method. We start the refund within 1 working day; it usually reaches your account within <strong>5–7 working days</strong>, depending on your bank.</li>
+    <li>Once the parcel has been picked up by the courier it can no longer be cancelled.</li>
     <li>We may cancel an order if a saree becomes unavailable or delivery isn't possible to your pincode; any payment is refunded in full.</li>
 </ul>
 
+<h2>When we accept an exchange</h2>
+<p>Each saree is handwoven, so we accept an exchange only in these cases:</p>
+<ul>
+    <li><strong>Wrong colour:</strong> the colour of the saree you received is <strong>completely different</strong> from the one you ordered.</li>
+    <li><strong>Defective fabric:</strong> the fabric you received has a defect.</li>
+</ul>
+<p>Small differences in shade caused by screen settings or photo lighting, and the natural irregularities of a handloom weave, are not treated as a different colour or a defect. We are unable to accept returns for a change of mind.</p>
 <?php if ($days > 0): ?>
-<h2>Return window</h2>
-<p>You can request a return within <strong><?= (int)$days ?> days of delivery</strong>.</p>
-
-<h2>What can be returned</h2>
-<ul>
-    <li>The saree must be unused, unwashed and undamaged, with all original tags, the blouse piece and the original packaging.</li>
-    <li>Blouse pieces that have been cut or stitched, and sarees that have been altered, fall-pico'd or dry-cleaned, cannot be returned.</li>
-    <li>Items marked "Final sale" cannot be returned unless they arrive damaged or wrong.</li>
-</ul>
-
-<h2>How to return</h2>
-<ul>
-    <li>Open your order (My Orders → the order) and choose <strong>Request return</strong>, with the reason. You can also reach us through our <a href="<?= url('legal/contact.php') ?>">Contact page</a>.</li>
-    <li>Once approved, we arrange a pickup from your address. If pickup isn't available at your pincode, we will share the address to send it to and reimburse reasonable courier charges for damaged or wrong items.</li>
-    <li>When the saree reaches us it gets a quick quality check (usually within 2 working days).</li>
-</ul>
+<p>Please let us know within <strong><?= (int)$days ?> days of delivery</strong>, from your order page (My Orders → the order → <strong>Request return</strong>) or through our <a href="<?= url('legal/contact.php') ?>">Contact page</a>.</p>
 <?php else: ?>
-<h2>Returns</h2>
-<p>We currently don't accept returns for change of mind. Damaged, defective or wrong items are always replaced or refunded — see below.</p>
+<p>Please let us know as soon as you can through our <a href="<?= url('legal/contact.php') ?>">Contact page</a>.</p>
 <?php endif; ?>
+
+<h2>How to send your return</h2>
+<ol>
+    <li>Pack the saree securely in its <strong>original packaging</strong>, with its tags and blouse piece.</li>
+    <li>Post it to our returns address:
+        <address class="legal-address">
+            <?php foreach ($returnAddress as $line): ?><?= e($line) ?><br><?php endforeach; ?>
+        </address>
+    </li>
+    <li>Keep the courier receipt and tracking number until your exchange is complete.</li>
+</ol>
+<p><strong>Return shipping is on us:</strong> we either pay the return shipping charges or reimburse them to you.</p>
+
+<h2>Processing your exchange</h2>
+<ul>
+    <li>Once your return reaches us, we inspect the condition of the saree and then process your exchange.</li>
+    <li>Please allow <strong>at least 2 days</strong> from the day we receive it for the exchange to be processed.</li>
+    <li>We will <strong>email you</strong> as soon as your return has been processed.</li>
+</ul>
+
+<h2>Damaged or defective products</h2>
+<p>If your saree arrives damaged or defective, please contact us using the details below, ideally with a few photos of the saree and its packaging. We will arrange a <strong>refund or an exchange</strong> for you.</p>
 
 <h2>Refunds</h2>
 <ul>
-    <li><strong>Paid online:</strong> refunded to the original payment method via Razorpay — usually visible within <strong>5–7 working days</strong> after approval.</li>
-    <li><strong>Cash on Delivery:</strong> refunded by bank transfer or UPI to the details you share with us, within 7 working days of approval.</li>
-    <li>Shipping charges are refunded when the return is due to our error (damaged, defective or wrong item).</li>
-    <li>You'll get an email at every step: request received, approved, and refund processed.</li>
+    <li>Refunds go back to your original payment method via Razorpay, usually visible within <strong>5–7 working days</strong> after approval.</li>
+    <li>You'll get an email when your refund has been processed.</li>
 </ul>
 
-<h2>Damaged, defective or wrong item</h2>
-<p>Please tell us within <strong>48 hours of delivery</strong>, with photos of the saree and the packaging. We'll arrange a free pickup and send a replacement or a full refund — your choice.</p>
-
-<h2>Exchanges</h2>
-<p>The quickest way to get a different saree is to return the eligible one for a refund and place a new order.</p>
-
-<h2>Questions</h2>
-<p>Write to <a href="mailto:<?= e($biz['email']) ?>"><?= e($biz['email']) ?></a><?php if ($biz['phone']): ?> or call <?= e($biz['phone']) ?><?php endif; ?>. We're happy to help.</p>
+<h2>Contact us</h2>
+<p>Write to <a href="mailto:<?= e($biz['email']) ?>"><?= e($biz['email']) ?></a><?php if ($biz['phone']): ?> or call <?= e($biz['phone']) ?><?php endif; ?><?php if (whatsapp_configured()): ?>, or message us on <a href="<?= e(whatsapp_link('Hello AngResham, I need help with a return or exchange.')) ?>" target="_blank" rel="noopener">WhatsApp</a><?php endif; ?>. We're happy to help.</p>
 <?php require __DIR__ . '/_footer.php'; ?>

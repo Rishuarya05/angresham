@@ -29,8 +29,8 @@ $charge    = (int)get_setting('shipping_charge', 79);
 <h2>Serviceability</h2>
 <p>You can check delivery availability for your pincode on any product page before ordering. If your area is temporarily not serviceable, please reach out and we'll do our best to help.</p>
 
-<h2>Cash on Delivery</h2>
-<p>COD is available on eligible orders and pincodes. The full amount is payable to the courier at the time of delivery.</p>
+<h2>Payment</h2>
+<p>All orders are prepaid — pay securely online with UPI, debit / credit cards, net banking, wallets, EMI and Pay Later. Cash on Delivery is not available.</p>
 
 <h2>Need Help?</h2>
 <p>For any shipping queries, contact us on <a href="<?= e(whatsapp_link('Hello AngResham, I have a question about shipping.')) ?>" target="_blank" rel="noopener">WhatsApp</a> or via our <a href="<?= url('legal/contact.php') ?>">Contact page</a>.</p>

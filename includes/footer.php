@@ -94,6 +94,12 @@ $onlinePay    = razorpay_ready();
                     <a href="<?= url('legal/shipping-policy.php') ?>">Shipping Policy</a>
                     <a href="<?= url('legal/return-refund-policy.php') ?>">Cancellation &amp; Returns</a>
                     <a href="<?= url('legal/contact.php') ?>">Contact Us</a>
+                    <?php if (whatsapp_configured()): // number comes from Admin → Settings → Website ?>
+                        <a class="ft-wa" href="<?= e(whatsapp_link('Hello AngResham, I need help.')) ?>" target="_blank" rel="noopener">
+                            <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3C9.4 3 4 8.4 4 15c0 2.1.6 4.1 1.6 5.9L4 29l8.3-1.6c1.7.9 3.6 1.4 5.7 1.4 6.6 0 12-5.4 12-12S22.6 3 16 3Zm0 21.8c-1.8 0-3.5-.5-5-1.4l-.4-.2-3.6.7.7-3.5-.2-.4c-1-1.6-1.5-3.4-1.5-5.3 0-5.4 4.4-9.8 9.8-9.8s9.8 4.4 9.8 9.8-4.4 9.8-9.9 9.8Zm5.4-7.3c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1-.2.3-.7 1-.9 1.2-.2.2-.3.2-.6.1-1.8-.9-3-1.6-4.2-3.6-.3-.5.3-.5.8-1.6.1-.2 0-.4 0-.5 0-.1-.7-1.6-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.2 3.4 5.3 4.7 2 .8 2.7.9 3.7.8.6-.1 1.8-.8 2.1-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.2-.6-.3Z"/></svg>
+                            WhatsApp Help
+                        </a>
+                    <?php endif; ?>
                 </div>
             </div>
             <div class="footer-col">
@@ -110,10 +116,7 @@ $onlinePay    = razorpay_ready();
         </div>
         <div class="ft-pay" aria-label="Payment options">
             <span class="ft-pay-label">We accept</span>
-            <?php if ($onlinePay): ?>
-                <span class="pay-chip">UPI</span><span class="pay-chip">Visa</span><span class="pay-chip">Mastercard</span><span class="pay-chip">RuPay</span><span class="pay-chip">Net Banking</span>
-            <?php endif; ?>
-            <span class="pay-chip">Cash on Delivery</span>
+            <span class="pay-chip">UPI</span><span class="pay-chip">Visa</span><span class="pay-chip">Mastercard</span><span class="pay-chip">RuPay</span><span class="pay-chip">Net Banking</span><span class="pay-chip">Wallets</span><span class="pay-chip">EMI</span>
         </div>
         <div class="footer-bottom">
             © <?= date('Y') ?> AngResham. All rights reserved.<?= $onlinePay ? ' · Secure payments by Razorpay' : '' ?>
