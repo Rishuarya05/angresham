@@ -12,6 +12,7 @@ $page_css       = [url('products/product.css'), url('search/search.css')];
 $page_js        = [url('search/search.js')];
 $active_nav     = 'shop';
 $header_variant = 'back';
+$body_class     = 'page-search';
 require_once __DIR__ . '/../includes/header.php';
 
 $ph_title   = $q !== '' ? 'Results for' : 'Find your';
