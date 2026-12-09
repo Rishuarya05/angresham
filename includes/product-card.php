@@ -50,7 +50,7 @@ $hoverImg   = ($hoverRaw !== '' && $hoverRaw !== trim((string)($p['primary_image
             </button>
         <?php else: ?>
             <button class="wish-btn" data-id="<?= $pid ?>" data-wish="<?= $pid ?>" aria-label="Add to wishlist">
-                <svg viewBox="0 0 24 24" class="ic-heart"><path d="M12 20s-7-4.4-9.2-8.4C1.1 8.3 2.6 5 6 5c2 0 3.2 1.2 4 2.3C10.8 6.2 12 5 14 5c3.4 0 4.9 3.3 3.2 6.6C19 15.6 12 20 12 20Z"/></svg>
+                <svg viewBox="0 0 24 24" class="ic-heart"><path d="M12 20.5s-7.5-4.6-9.3-9.1C1.5 8.2 3.4 4.5 7 4.5c2.1 0 3.6 1.1 5 3 1.4-1.9 2.9-3 5-3 3.6 0 5.5 3.7 4.3 6.9-1.8 4.5-9.3 9.1-9.3 9.1Z"/></svg>
             </button>
         <?php endif; ?>
 

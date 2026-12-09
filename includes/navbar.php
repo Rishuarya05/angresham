@@ -19,6 +19,8 @@ $header_note    = $header_note ?? '';
 $header_search  = $header_search ?? false;
 $active_nav     = $active_nav ?? '';
 $is_maroon      = $header_variant === 'maroon';
+// The phone header search icon is left out where the page shows its own search bar (homepage, Search page) — no double search.
+$header_search_icon = $header_search_icon ?? (!$header_search && strpos((string)($_SERVER['SCRIPT_NAME'] ?? ''), '/search/') === false);
 
 // Mega-menu data (tolerant of an empty catalogue)
 $mm_cats = $mm_fabrics = $mm_occasions = [];
@@ -37,7 +39,7 @@ $freeShip = (int)get_setting('free_shipping_above', 1499);
 
 $ico = [
     'search' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>',
-    'heart'  => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20s-7-4.4-9.2-8.4C1.1 8.3 2.6 5 6 5c2 0 3.2 1.2 4 2.3C10.8 6.2 12 5 14 5c3.4 0 4.9 3.3 3.2 6.6C19 15.6 12 20 12 20Z"/></svg>',
+    'heart'  => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.3-9.1C1.5 8.2 3.4 4.5 7 4.5c2.1 0 3.6 1.1 5 3 1.4-1.9 2.9-3 5-3 3.6 0 5.5 3.7 4.3 6.9-1.8 4.5-9.3 9.1-9.3 9.1Z"/></svg>',
     'bag'    => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l-1 12H7L6 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>',
     'user'   => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.4"/><path d="M5.5 19a6.5 6.5 0 0 1 13 0"/></svg>',
     'chev'   => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>',
@@ -102,7 +104,9 @@ $lotus = lx_lotus();
                     <?= e($header_note) ?>
                 </span>
             <?php else: ?>
-                <a class="icon-btn search-btn" href="<?= url('search/') ?>" aria-label="Search"><?= $ico['search'] ?></a>
+                <?php if ($header_search_icon): // phones: hidden where the page already has its own search bar ?>
+                    <a class="icon-btn search-btn" href="<?= url('search/') ?>" aria-label="Search"><?= $ico['search'] ?></a>
+                <?php endif; ?>
                 <?php if (!$is_maroon): ?>
                     <a class="icon-btn" href="<?= url('wishlist/') ?>" aria-label="Wishlist"><?= $ico['heart'] ?><span class="badge-count wishlist-count">0</span></a>
                     <a class="icon-btn" href="<?= url('cart/') ?>" aria-label="Cart"><?= $ico['bag'] ?><span class="badge-count cart-count">0</span></a>

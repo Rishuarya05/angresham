@@ -100,7 +100,7 @@ $intro     = trim((string)($product['short_description'] ?? ''));
 // The one-line intro is already shown above the details; do not repeat it as the first description paragraph.
 if ($descParas && $intro !== '' && strcasecmp(trim($descParas[0]), $intro) === 0) { array_shift($descParas); }
 $bag = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l-1 12H7L6 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>';
-$heart = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20s-7-4.4-9.2-8.4C1.1 8.3 2.6 5 6 5c2 0 3.2 1.2 4 2.3C10.8 6.2 12 5 14 5c3.4 0 4.9 3.3 3.2 6.6C19 15.6 12 20 12 20Z"/></svg>';
+$heart = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.3-9.1C1.5 8.2 3.4 4.5 7 4.5c2.1 0 3.6 1.1 5 3 1.4-1.9 2.9-3 5-3 3.6 0 5.5 3.7 4.3 6.9-1.8 4.5-9.3 9.1-9.3 9.1Z"/></svg>';
 $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
 ?>
 

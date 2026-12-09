@@ -50,6 +50,20 @@
     .lx-phero .zari { margin-top: 10px; }
 }
 
+/* ---------- Search page: slim banner + search row, so results start sooner ---------- */
+@media (max-width: 760px) {
+    .page-search .lx-phero { padding-top: 10px; padding-bottom: 10px; }
+    .page-search .lx-phero .lx-crumbs { margin-bottom: 2px; }
+    .page-search .lx-phero .lx-eyebrow { font-size: 10px; margin-bottom: 2px; }
+    .page-search .lx-phero-title { font-size: clamp(1.45rem, 6.4vw, 1.75rem); line-height: 1.15; }
+    .page-search .lx-phero .zari { margin-top: 6px; }
+    .page-search .search-page { padding-top: 12px !important; }
+    .page-search .search-row { gap: 8px; }
+    .page-search .search-field-lg { padding: 2px 6px 2px 14px; }
+    .page-search .search-field-lg input { padding: 9px 2px; }
+    .page-search .search-go { padding: 10px 18px; }
+}
+
 /* ---------- Shop: filter tiles become slim chips ---------- */
 @media (max-width: 760px) {
     .filter-bar { padding: 8px 0; }
