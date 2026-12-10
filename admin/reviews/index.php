@@ -36,10 +36,10 @@ $counts = db()->query("SELECT status, COUNT(*) FROM product_reviews GROUP BY sta
 $admin_title      = 'Reviews';
 $admin_active     = 'reviews';
 $admin_breadcrumb = [['Dashboard', url('admin/dashboard.php')], ['Reviews', null]];
-$admin_subtitle   = 'Reviews come only from customers whose order was delivered. Approve them to publish on the product page.';
+$admin_subtitle   = 'Any signed-in customer can review a saree; those with a delivered order are marked "Verified buyer". Approve a review to publish it on the product page.';
 $admin_help = [
     ['check', '<b>Publish</b> or <b>Reject</b> each review; tick several to do many at once.'],
-    ['automation', 'Want 4–5★ reviews to go live instantly? Switch it on in <a href="' . url('admin/settings/automation.php') . '">Automation</a>.'],
+    ['automation', 'Want verified buyers\' 4–5★ reviews to go live instantly? Switch it on in <a href="' . url('admin/settings/automation.php') . '">Automation</a>.'],
 ];
 require_once ROOT_PATH . '/includes/admin-header.php';
 $badge = ['pending' => 'warn', 'approved' => 'ok', 'rejected' => 'bad'];
@@ -67,7 +67,7 @@ $badge = ['pending' => 'warn', 'approved' => 'ok', 'rejected' => 'bad'];
                 <?php if ($r['title']): ?> · <b><?= e($r['title']) ?></b><?php endif; ?>
                 <span class="enq-meta">
                     <a href="<?= url('products/product-details.php?id=' . (int)$r['product_id']) ?>#reviews" target="_blank" rel="noopener"><?= e($r['product_name']) ?></a>
-                    · <?= e($r['full_name']) ?> (<?= e($r['email'] ?: 'no email') ?>) · <?= e(date('d M Y', strtotime($r['created_at']))) ?>
+                    · <?= e($r['full_name']) ?> (<?= e($r['email'] ?: 'no email') ?>) · <?= !empty($r['order_id']) ? '<b>✓ Verified buyer</b>' : 'Has not bought it' ?> · <?= e(date('d M Y', strtotime($r['created_at']))) ?>
                 </span>
             </div>
             <span class="badge <?= $badge[$r['status']] ?? 'muted' ?>"><?= e($r['status'] === 'approved' ? 'Published' : ucfirst($r['status'])) ?></span>

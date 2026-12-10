@@ -41,6 +41,7 @@ if ($q !== '') {
     $like = "%$q%"; array_push($params, $like, $like, $like, $like, $like);
 }
 if ($cat > 0) { $where[] = 'p.category_id = ?'; $params[] = $cat; }
+elseif ($cat === -1) { $where[] = 'p.category_id IS NULL'; }   // "No category"
 switch ($filter) {
     case 'active': $where[] = "p.status = 'active'"; break;
     case 'hidden': $where[] = "p.status IN ('draft','inactive')"; break;
@@ -67,6 +68,8 @@ $counts = [
 ];
 $filters = ['' => 'All', 'active' => 'Live', 'hidden' => 'Hidden & drafts', 'out' => 'Sold out', 'low' => 'Low stock', 'featured' => 'Featured'];
 $categories = db()->query("SELECT id, name FROM categories ORDER BY sort_order, id")->fetchAll();
+// Live sarees without a category never show on a category page (only under "All Sarees")
+$noCat = $categories ? $c1("SELECT COUNT(*) FROM products WHERE category_id IS NULL AND status IN ('active','out_of_stock')") : 0;
 
 $admin_title      = 'Products';
 $admin_active     = 'products';
@@ -86,6 +89,10 @@ $admin_help = [
 require_once ROOT_PATH . '/includes/admin-header.php';
 $statusLabel = ['active' => ['Live', 'ok'], 'draft' => ['Draft', 'muted'], 'inactive' => ['Hidden', 'muted'], 'out_of_stock' => ['Sold out', 'bad']];
 ?>
+<?php if ($noCat && $cat !== -1): ?>
+    <div class="alert warn"><?= aico('alert', 18) ?><span><b><?= $noCat ?> saree<?= $noCat === 1 ? ' has' : 's have' ?> no category</b>, so <?= $noCat === 1 ? 'it only shows' : 'they only show' ?> under All Sarees — never on a category page.
+        <a href="<?= url('admin/products/manage-products.php?cat=-1') ?>">Show <?= $noCat === 1 ? 'it' : 'them' ?> →</a> then tick and use <b>Move</b> at the bottom (or open a saree and pick its Category).</span></div>
+<?php endif; ?>
 <div class="panel toolbar-panel">
     <form class="toolbar" method="get">
         <label class="admin-search"><?= aico('search', 17) ?>
@@ -94,6 +101,7 @@ $statusLabel = ['active' => ['Live', 'ok'], 'draft' => ['Draft', 'muted'], 'inac
         <select class="admin-select" name="cat" onchange="this.form.submit()">
             <option value="">All categories</option>
             <?php foreach ($categories as $c): ?><option value="<?= (int)$c['id'] ?>" <?= $cat === (int)$c['id'] ? 'selected' : '' ?>><?= e($c['name']) ?></option><?php endforeach; ?>
+            <option value="-1" <?= $cat === -1 ? 'selected' : '' ?>>— No category —</option>
         </select>
         <?php if ($filter !== ''): ?><input type="hidden" name="filter" value="<?= e($filter) ?>"><?php endif; ?>
         <button class="btn btn-primary btn-sm" type="submit">Search</button>
@@ -190,7 +198,7 @@ Stock 0 shows "Sold out"; adding stock puts it back on sale and emails "Notify m
         <button class="btn btn-sm" form="bulkForm" name="action" value="set_stock">Set stock</button>
         <button class="btn btn-sm" form="bulkForm" name="action" value="add_stock">+ Add stock</button>
         <span class="bb-sep"></span>
-        <select name="category_id" form="bulkForm" aria-label="Move to category"><option value="0">No category</option><?php foreach ($categories as $c): ?><option value="<?= (int)$c['id'] ?>"><?= e($c['name']) ?></option><?php endforeach; ?></select>
+        <select name="category_id" form="bulkForm" aria-label="Move to category"><option value="">Move to…</option><?php foreach ($categories as $c): ?><option value="<?= (int)$c['id'] ?>"><?= e($c['name']) ?></option><?php endforeach; ?><option value="0">No category</option></select>
         <button class="btn btn-sm" form="bulkForm" name="action" value="category">Move</button>
         <input type="number" name="pct" form="bulkForm" step="0.5" placeholder="±%" aria-label="Price change percent">
         <button class="btn btn-sm" form="bulkForm" name="action" value="price" data-confirm="Change the selling price of the selected sarees by this percentage?">Price</button>

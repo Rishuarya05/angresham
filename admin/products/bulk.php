@@ -44,7 +44,9 @@ switch ($action) {
         $msg = $action === 'set_stock' ? "Stock set to {$qty} for {$n} saree" . ($n === 1 ? '' : 's') . '.' : ($qty >= 0 ? "Added {$qty}" : 'Removed ' . abs($qty)) . " piece" . (abs($qty) === 1 ? '' : 's') . " to {$n} saree" . ($n === 1 ? '' : 's') . '.';
         break;
     case 'category':
-        $cat = (int)($_POST['category_id'] ?? 0);
+        // "" = nothing picked (the dropdown's first option); "0" = deliberately "No category"
+        if (trim((string)($_POST['category_id'] ?? '')) === '') { $_SESSION['admin_flash'] = ['bad', 'Pick the category to move them to first.']; redirect($back); }
+        $cat = (int)$_POST['category_id'];
         $name = $cat ? (string)db()->query("SELECT name FROM categories WHERE id = $cat")->fetchColumn() : '';
         if ($cat && $name === '') { $_SESSION['admin_flash'] = ['bad', 'Pick a category.']; redirect($back); }
         db()->prepare("UPDATE products SET category_id = ? WHERE id IN ($in)")->execute([$cat ?: null]);

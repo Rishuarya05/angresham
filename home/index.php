@@ -35,9 +35,9 @@ $offerCoupon = db()->query(
 
 $freeShipAbove = (int)get_setting('free_shipping_above', 1499);
 
-// Weaving traditions (editorial "Art of the Loom" cards) — Admin → Homepage sections → The Art of the Loom.
-// The original four cards until the admin edits them; no cards = section hidden.
-$weaves = loom_cards();
+// Shop the video: short saree videos, each with a Shop button (Admin → Homepage sections → Shop the video).
+// No videos = section hidden; a video whose saree is hidden is skipped.
+$videos = home_videos();
 
 // Shop by occasion (uses the category photo as the tile background once one is uploaded).
 // Admin → Homepage sections: the built-in five tiles, or categories the admin picks.
@@ -52,7 +52,7 @@ $bridal = home_bridal_products();
 $patrons = [];
 try {
     $patrons = db()->query(
-        "SELECT r.rating, r.title, r.body, u.full_name, p.name AS product_name, p.id AS product_id
+        "SELECT r.rating, r.title, r.body, r.order_id, u.full_name, p.name AS product_name, p.id AS product_id
            FROM product_reviews r JOIN users u ON u.id = r.user_id JOIN products p ON p.id = r.product_id
           WHERE r.status = 'approved' AND r.rating >= 4 ORDER BY r.created_at DESC LIMIT 8"
     )->fetchAll();
@@ -350,30 +350,43 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 </section>
 
-<?php if ($weaves): ?>
-<!-- The Art of the Loom -->
-<section class="section lx-loom">
+<?php if ($videos): ?>
+<!-- Shop the video — Admin → Homepage sections → Shop the video -->
+<section class="section shop-videos" id="shopVideos" aria-labelledby="shopVideosTitle">
     <div class="container">
         <div class="section-head">
-            <span class="lx-eyebrow">Heritage weaves of India</span>
-            <h2>The Art of the <em>Loom</em></h2>
+            <span class="lx-eyebrow">Watch &amp; shop</span>
+            <h2 id="shopVideosTitle">See it in <em>motion</em></h2>
             <div class="zari"><i></i></div>
         </div>
-        <div class="loom-grid">
-            <?php foreach ($weaves as $k => $w): $wimg = $w['image']; ?>
-                <a class="loom-card loom--<?= e($w['tone']) ?><?= $wimg !== '' ? ' has-photo' : '' ?> reveal" href="<?= e(loom_card_href($w)) ?>">
-                    <?php if ($wimg !== ''): ?><span class="loom-photo" style="background-image:url('<?= e(image_url($wimg, $w['name'])) ?>')"></span><?php endif; ?>
-                    <?= lx_mandala('loom-mandala') ?>
-                    <span class="loom-num">0<?= $k + 1 ?></span>
-                    <span class="loom-body">
-                        <?php if ($w['region'] !== ''): ?><span class="loom-region"><?= e($w['region']) ?></span><?php endif; ?>
-                        <span class="loom-name"><?= e($w['name']) ?></span>
-                        <?php if ($w['text'] !== ''): ?><span class="loom-text"><?= e($w['text']) ?></span><?php endif; ?>
-                        <span class="loom-cta">Explore
-                            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-                        </span>
-                    </span>
-                </a>
+        <div class="sv-row" data-sv-row>
+            <?php foreach ($videos as $v):
+                $vp     = $v['p'];
+                $vpUrl  = url('products/product-details.php?id=' . (int)$vp['id']);
+                $vCover = $v['poster'] !== '' ? url($v['poster']) : image_url($vp['primary_image'] ?? '', $vp['name'], (int)$vp['id']);
+                $vSold  = ($vp['status'] ?? '') === 'out_of_stock' || (int)($vp['stock_quantity'] ?? 0) <= 0;
+                $vKind  = $v['link'] !== '' ? video_link_kind($v['link']) : ''; ?>
+                <article class="sv-card reveal">
+                    <video class="sv-video" muted loop playsinline preload="none" poster="<?= e($vCover) ?>" data-src="<?= e(url($v['video'])) ?>" aria-label="Video of <?= e($vp['name']) ?>"></video>
+                    <span class="sv-veil" aria-hidden="true"></span>
+                    <span class="sv-play" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10.5-6.5L8 5.5Z"/></svg></span>
+                    <?php if ($v['sound']): ?>
+                        <button type="button" class="sv-btn sv-sound" aria-label="Turn sound on" aria-pressed="false">
+                            <svg class="sv-ico-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m22 9-6 6M16 9l6 6"/></svg>
+                            <svg class="sv-ico-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+                        </button>
+                    <?php endif; ?>
+                    <?php if ($vKind !== ''): ?>
+                        <a class="sv-btn sv-social sv-<?= e($vKind) ?>" href="<?= e($v['link']) ?>" target="_blank" rel="noopener" aria-label="Watch on <?= e(video_link_label($vKind)) ?>" title="Watch on <?= e(video_link_label($vKind)) ?>"><?= video_link_icon($vKind) ?></a>
+                    <?php endif; ?>
+                    <div class="sv-info">
+                        <a class="sv-name" href="<?= e($vpUrl) ?>"><?= e($vp['name']) ?></a>
+                        <span class="sv-price"><?php if ($vSold): ?>Sold out<?php else: ?><?= money($vp['selling_price']) ?><?php if ((float)$vp['mrp'] > (float)$vp['selling_price']): ?> <s><?= money($vp['mrp']) ?></s><?php endif; ?><?php endif; ?></span>
+                    </div>
+                    <a class="sv-shop" href="<?= e($vpUrl) ?>" aria-label="Shop <?= e($vp['name']) ?>" title="Shop this saree">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l-1 12H7L6 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>
+                    </a>
+                </article>
             <?php endforeach; ?>
         </div>
     </div>
@@ -426,7 +439,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php if (!empty($r['title'])): ?><b class="patron-title"><?= e($r['title']) ?></b><?php endif; ?>
                     <blockquote><?= e(mb_strimwidth((string)$r['body'], 0, 220, '…')) ?></blockquote>
                     <figcaption>
-                        <span><?= e(reviewer_name((string)$r['full_name'])) ?> · Verified buyer</span>
+                        <span><?= e(reviewer_name((string)$r['full_name'])) ?><?= !empty($r['order_id']) ? ' · Verified buyer' : '' ?></span>
                         <a href="<?= url('products/product-details.php?id=' . (int)$r['product_id']) ?>"><?= e($r['product_name']) ?></a>
                     </figcaption>
                 </figure>

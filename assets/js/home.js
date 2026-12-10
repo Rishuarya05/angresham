@@ -98,4 +98,59 @@
         pill.addEventListener('click', doCopy);
         pill.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') doCopy(e); });
     });
+
+    /* ---------- Shop the video: a video loads and plays only while it is on screen ---------- */
+    (function () {
+        var row = document.querySelector('[data-sv-row]');
+        if (!row) return;
+        var vids = Array.prototype.slice.call(row.querySelectorAll('video[data-src]'));
+        var saveData = !!(navigator.connection && navigator.connection.saveData);
+        var auto = !reduce && !saveData && 'IntersectionObserver' in window;   // reduced motion / data saver: tap to play
+        var card = function (v) { return v.closest('.sv-card'); };
+        var play = function (v) {
+            if (!v.getAttribute('src')) v.src = v.getAttribute('data-src');
+            var p = v.play();
+            card(v).classList.remove('is-paused');
+            if (p && p.catch) p.catch(function () { card(v).classList.add('is-paused'); });
+        };
+        var pause = function (v) { if (!v.paused) v.pause(); };
+        var soundOff = function (v) {
+            v.muted = true;
+            var b = card(v).querySelector('.sv-sound');
+            if (b) { b.classList.remove('is-on'); b.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-label', 'Turn sound on'); }
+        };
+
+        if (auto) {
+            var io = new IntersectionObserver(function (entries) {
+                entries.forEach(function (en) {
+                    var v = en.target;
+                    if (en.isIntersecting && en.intersectionRatio >= 0.5) { if (!v.dataset.userPaused) play(v); }
+                    else { pause(v); soundOff(v); }
+                });
+            }, { threshold: [0, 0.5] });
+            vids.forEach(function (v) { io.observe(v); });
+        } else {
+            vids.forEach(function (v) { card(v).classList.add('is-paused'); });
+        }
+
+        row.addEventListener('click', function (e) {
+            var c = e.target.closest('.sv-card');
+            if (!c || e.target.closest('a')) return;            // Shop / Instagram links work as links
+            var v = c.querySelector('video');
+            var snd = e.target.closest('.sv-sound');
+            if (snd) {
+                var turnOn = v.muted;
+                vids.forEach(soundOff);                         // one video speaks at a time
+                if (turnOn) {
+                    v.muted = false;
+                    snd.classList.add('is-on'); snd.setAttribute('aria-pressed', 'true'); snd.setAttribute('aria-label', 'Turn sound off');
+                    delete v.dataset.userPaused;
+                    play(v);
+                }
+                return;
+            }
+            if (v.paused) { delete v.dataset.userPaused; play(v); }
+            else { v.dataset.userPaused = '1'; pause(v); c.classList.add('is-paused'); }
+        });
+    })();
 })();

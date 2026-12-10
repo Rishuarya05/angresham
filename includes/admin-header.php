@@ -82,7 +82,7 @@ $navHints = [
     'shipments' => 'Couriers, tracking numbers, delivery', 'returns' => 'Approve returns, mark refunds',
     'customers' => 'Profiles, order history, block / unblock', 'reviews' => 'Publish or reject customer reviews',
     'enquiries' => 'Messages from the Contact page', 'banners' => 'Homepage hero slides and offer band',
-    'homepage' => 'Best Sellers, Occasion tiles, bridal edit, Art of the Loom cards',
+    'homepage' => 'Best Sellers, Occasion tiles, bridal edit, shop-the-video row',
     'coupons' => 'Discount codes for checkout', 'subscribers' => 'Newsletter list and CSV download',
     'automation' => 'Reminders, auto-cancel, stock alerts, activity log', 'launch' => 'Everything to finish before going live, plus backup', 'settings' => 'Store details, shipping, payment, password',
 ];
@@ -110,7 +110,7 @@ $cmdAction('banners', 'Change the homepage banner', 'Hero slides and the offer b
 $cmdAction('homepage', 'Choose the homepage Best Sellers', 'Homepage sections → Choose myself', 'admin/homepage/index.php#sec-best', 'featured best seller pick select manual');
 $cmdAction('homepage', 'Choose the "Dressed for the Occasion" categories', 'Homepage sections', 'admin/homepage/index.php#sec-occasion', 'occasion tiles mosaic category');
 $cmdAction('homepage', 'Choose the sarees in the bridal edit', '"For moments that become heirlooms"', 'admin/homepage/index.php#sec-bridal', 'bridal wedding heirlooms trousseau');
-$cmdAction('homepage', 'Edit the "Art of the Loom" cards', 'Photos, names and links of the weave cards', 'admin/homepage/loom.php', 'weave banarasi kanjeevaram chanderi paithani card photo loom');
+$cmdAction('homepage', 'Add a video to the homepage', 'Shop the video: a saree video with a Shop button', 'admin/homepage/videos.php', 'video reel instagram facebook youtube shop clip upload');
 $cmdAction('categories', 'Add or edit a category', 'With its round photo for the homepage', 'admin/categories/manage-categories.php', 'collection');
 $cmdAction('alert', 'Low-stock sarees', 'At or below your low-stock line', 'admin/products/manage-products.php?filter=low', 'restock inventory');
 $cmdAction('products', 'Sold-out sarees', 'Showing "Notify me" on the store', 'admin/products/manage-products.php?filter=out', 'out of stock');

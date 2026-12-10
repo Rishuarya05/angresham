@@ -53,6 +53,7 @@ function admin_icon_paths(): array {
         'automation' => '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
         'launch'    => '<path d="M5 15c-1.5 1.3-2 4-2 6 2 0 4.7-.5 6-2"/><path d="M9 15 6 12l1.5-4C10 4 15 2 22 2c0 7-2 12-6 14.5L12 18z"/><circle cx="15.5" cy="8.5" r="1.5"/>',
         'invoice'   => '<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6M9 13h7M9 17h7M9 9h2"/>',
+        'video'     => '<rect x="2" y="5" width="14" height="14" rx="2.5"/><path d="m16 10 6-3.5v11L16 14"/>',
     ];
 }
 

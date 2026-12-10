@@ -152,7 +152,7 @@ $refLink = function (array $r): string {
                 <span class="num-input"><input type="number" name="auto_cart_reminder_hours" min="0" max="168" value="<?= $n('auto_cart_reminder_hours', 24) ?>"><small>hours</small></span>
             </div>
             <div class="setting-row">
-                <div class="sr-text"><b>Publish 4–5★ reviews instantly</b><span>Reviews only come from customers whose order was delivered. With this on, 4 and 5-star ones go live straight away; lower ratings still wait for you.</span></div>
+                <div class="sr-text"><b>Publish 4–5★ reviews instantly</b><span>With this on, 4 and 5-star reviews from verified buyers (customers whose order was delivered) go live straight away. Lower ratings, and every review from someone who has not bought the saree, still wait for you.</span></div>
                 <label class="switch"><input type="checkbox" name="auto_approve_reviews" <?= $on('auto_approve_reviews', false) ? 'checked' : '' ?>><span class="slider"></span></label>
             </div>
         </section>

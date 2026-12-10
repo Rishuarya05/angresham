@@ -117,7 +117,7 @@ $admin_subtitle   = 'Let these homepage sections choose automatically, or pick w
 $admin_breadcrumb = [['Dashboard', url('admin/dashboard.php')], ['Homepage sections', null]];
 $admin_actions    = '<a class="btn btn-outline" target="_blank" rel="noopener" href="' . url('') . '">' . aico('external', 16) . ' View homepage</a>';
 $admin_help = [
-    ['image', 'Photos and words for <b>The Art of the Loom</b> cards are on the second tab.'],
+    ['video', 'Saree <b>videos with a Shop button</b> are on the second tab, “Shop the video”.'],
     ['sparkle', 'Each section can stay <b>Automatic</b> (how it works today) or show <b>what you choose</b>, in your order.'],
     ['categories', '<b>Dressed for the Occasion</b>: choose up to 5 categories. The first one shows as the big tile.'],
     ['eye', 'Hidden or sold-out sarees and hidden categories are skipped on the homepage until they are back.'],

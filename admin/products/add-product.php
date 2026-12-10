@@ -13,7 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             [$errors, $newId, $notes] = product_save_from_post(0);
             if (!$errors) {
-                $_SESSION['admin_flash'] = ['ok', 'Saree published. ' . implode(' ', $notes)];
+                $_SESSION['admin_flash'] = ['ok', 'Saree saved. ' . implode(' ', $notes)];
                 redirect('admin/products/edit-product.php?id=' . $newId . '&created=1');
             }
         } catch (Throwable $e) {

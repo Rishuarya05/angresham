@@ -1,11 +1,12 @@
 <?php
 /**
- * AngResham — Product reviews (verified buyers only, admin-moderated).
- * A customer may review a product once they have a DELIVERED order containing it.
+ * AngResham — Product reviews (admin-moderated).
+ * Any signed-in customer may review a product (one review each, editable). If they have a
+ * DELIVERED order containing it, the review stores that order_id and shows "Verified buyer".
  */
 if (!defined('ROOT_PATH')) { require_once __DIR__ . '/../config/config.php'; }
 
-/** The delivered order that lets this user review the product, or null. */
+/** The delivered order that makes this user a verified buyer of the product, or null. */
 function review_order_for(int $userId, int $productId): ?int {
     $stmt = db()->prepare(
         "SELECT o.id FROM orders o JOIN order_items oi ON oi.order_id = o.id

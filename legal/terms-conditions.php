@@ -32,7 +32,7 @@
 <p>Returns, exchanges and refunds are governed by our <a href="<?= url('legal/return-refund-policy.php') ?>">Cancellation, Return &amp; Refund Policy</a>.</p>
 
 <h2>Reviews</h2>
-<p>Only customers who received a saree can review it. Reviews must be honest and respectful; we may decline reviews that are offensive, contain personal information or are unrelated to the product.</p>
+<p>Anyone with an AngResham account can review a saree; reviews from customers who received it are marked "Verified buyer". Every review is checked before it appears. Reviews must be honest and respectful; we may decline reviews that are offensive, contain personal information or are unrelated to the product.</p>
 
 <h2>Acceptable use</h2>
 <p>Please don't misuse the website — for example by attempting to break its security, scraping it, placing fake orders or using someone else's details. We may suspend accounts that do.</p>

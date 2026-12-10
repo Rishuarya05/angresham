@@ -152,6 +152,8 @@
 .pd-page .rv-solo .rv-empty { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .pd-page .rv-solo .rv-empty p { margin: 0; max-width: 46ch; }
 .pd-page .rv-solo .rv-write { margin: 0; padding: 0; border: 0; }
+.pd-page .rv-solo .rv-write:has(.rv-form) { flex: 1 1 320px; max-width: 520px; }
+.pd-page .rv-note { display: block; font-size: 12px; color: var(--muted); text-align: center; }
 .pd-page .pd-rail { display: grid; grid-auto-flow: column; grid-auto-columns: 46%; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 6px; }
 .pd-page .pd-rail::-webkit-scrollbar { display: none; }
 .pd-page .pd-rail > * { scroll-snap-align: start; }

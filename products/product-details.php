@@ -41,7 +41,7 @@ $rating     = product_rating($product);
 $reviews    = $rating['count'] > 0 ? approved_reviews($id) : [];
 $breakdown  = $rating['count'] > 0 ? rating_breakdown($id) : [];
 $me         = current_user();
-$canReview  = $me ? (bool)review_order_for((int)$me['id'], $id) : false;
+$canReview  = (bool)$me && !$adminPreview;   // any signed-in customer may review (admin approves before it shows)
 $myReview   = $me ? user_review((int)$me['id'], $id) : null;
 $reviewFlash = $_SESSION['review_flash'] ?? null;
 unset($_SESSION['review_flash']);
@@ -271,7 +271,7 @@ $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
 
         <!-- ============ Ratings & reviews ============ -->
         <section class="pd-section pd-reviews" id="reviews">
-            <div class="section-head-row"><div><span class="lx-eyebrow">From verified buyers</span><h2>Ratings &amp; Reviews</h2></div></div>
+            <div class="section-head-row"><div><span class="lx-eyebrow">From our customers</span><h2>Ratings &amp; Reviews</h2></div></div>
             <?php if ($reviewFlash): ?><p class="review-flash <?= e($reviewFlash[0]) ?>"><?= e($reviewFlash[1]) ?></p><?php endif; ?>
             <div class="rv-layout<?= $reviews ? '' : ' rv-solo' ?>">
                 <div class="rv-summary">
@@ -279,7 +279,7 @@ $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
                         <?php if ($rating['count'] > 0): ?>
                             <div class="rv-score"><?= number_format($rating['stars'], 1) ?><small>/5</small></div>
                             <?= stars_html($rating['stars'], 'stars') ?>
-                            <p class="rv-count">Based on <?= $rating['count'] ?> verified review<?= $rating['count'] === 1 ? '' : 's' ?></p>
+                            <p class="rv-count">Based on <?= $rating['count'] ?> review<?= $rating['count'] === 1 ? '' : 's' ?></p>
                             <div class="rv-bars">
                                 <?php foreach ($breakdown as $star => $n): $w = $rating['count'] ? round($n / $rating['count'] * 100) : 0; ?>
                                     <div class="rv-bar"><span><?= $star ?>★</span><i><b style="width:<?= $w ?>%"></b></i><em><?= $n ?></em></div>
@@ -288,15 +288,15 @@ $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
                         <?php else: ?>
                             <div class="rv-empty">
                                 <?= stars_html(0, 'stars') ?>
-                                <p><b>No reviews yet.</b> Reviews come only from customers who have received this saree.</p>
+                                <p><b>No reviews yet.</b> Be the first to share what you think of this saree.</p>
                             </div>
                         <?php endif; ?>
                     </div>
                     <div class="rv-write">
-                        <?php if (!$me): ?>
-                            <p>Bought this saree? <a href="<?= url('profile/login.php?next=' . rawurlencode('products/product-details.php?id=' . $id)) ?>">Log in</a> to share your review.</p>
+                        <?php if (!$me): $rvNext = rawurlencode('products/product-details.php?id=' . $id . '#reviews'); ?>
+                            <p>Have something to say about this saree? <a href="<?= url('profile/login.php?next=' . $rvNext) ?>">Log in</a> or <a href="<?= url('profile/register.php?next=' . $rvNext) ?>">create an account</a> to write a review.</p>
                         <?php elseif (!$canReview): ?>
-                            <p>You can review this saree once your order has been delivered.</p>
+                            <p>Customers can review this saree once it is on the store.</p>
                         <?php else: ?>
                             <?php if ($myReview): ?>
                                 <p class="rv-mine">Your review is <b><?= e($myReview['status'] === 'approved' ? 'published' : ($myReview['status'] === 'rejected' ? 'not published' : 'awaiting approval')) ?></b>. You can edit it below.</p>
@@ -313,6 +313,7 @@ $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
                                 <input class="form-input" name="title" maxlength="150" placeholder="Headline (optional)" value="<?= e($myReview['title'] ?? '') ?>">
                                 <textarea class="form-textarea" name="body" minlength="10" maxlength="3000" required placeholder="How did the saree look, feel and drape?"><?= e($myReview['body'] ?? '') ?></textarea>
                                 <button class="btn btn-primary btn-block" type="submit"><?= $myReview ? 'Update review' : 'Submit review' ?></button>
+                                <small class="rv-note">Reviews appear once our team has checked them.</small>
                             </form>
                         <?php endif; ?>
                     </div>
@@ -328,7 +329,7 @@ $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
                             <p><?= nl2br(e($r['body'])) ?></p>
                             <div class="rv-meta">
                                 <span><?= e($r['display_name']) ?></span>
-                                <span class="rv-verified">✓ Verified buyer</span>
+                                <?php if (!empty($r['order_id'])): ?><span class="rv-verified">✓ Verified buyer</span><?php endif; ?>
                                 <span><?= e(date('d M Y', strtotime($r['created_at']))) ?></span>
                             </div>
                         </article>

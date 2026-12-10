@@ -75,11 +75,7 @@ $lotus = lx_lotus();
                         onclick="history.length&gt;1?history.back():location.href='<?= url('') ?>'">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>
                 </button>
-            <?php else: ?>
-                <button class="icon-btn nav-toggle" type="button" aria-label="Open menu" data-drawer-open>
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-                </button>
-            <?php endif; ?>
+            <?php endif; // no hamburger: phones use the bottom bar (Home / Categories / Wishlist / Cart / Profile), desktop the header menu ?>
             <?php if ($header_variant === 'title'): ?>
                 <span class="header-title mobile-only"><?= e($header_title) ?></span>
             <?php endif; ?>
@@ -180,5 +176,3 @@ $lotus = lx_lotus();
     </div>
 </div>
 <?php endif; ?>
-
-<?php include __DIR__ . '/drawer.php'; ?>

@@ -32,6 +32,16 @@ function product_save_from_post(int $id = 0): array {
     if ($name === '') { $errors[] = 'Give the saree a name.'; }
     if ($sell <= 0)   { $errors[] = 'Enter a selling price above ₹0.'; }
     if ($mrp > 0 && $mrp < $sell) { $errors[] = 'MRP can\'t be lower than the selling price (leave MRP empty if there\'s no discount).'; }
+    // Category: required once the store has any (a saree without one only shows under "All Sarees")
+    $cat = null; $catRow = null;
+    if ($v['category_id'] !== '' && (int)$v['category_id'] > 0) {
+        $s = db()->prepare("SELECT id, name, status FROM categories WHERE id = ?");
+        $s->execute([(int)$v['category_id']]);
+        $catRow = $s->fetch() ?: null;
+        if ($catRow) { $cat = (int)$catRow['id']; } else { $errors[] = 'That category no longer exists — pick another one.'; }
+    } elseif ((int)db()->query("SELECT COUNT(*) FROM categories")->fetchColumn() > 0) {
+        $errors[] = 'Choose a category for this saree — without one it never shows on a category page, only under All Sarees.';
+    }
     $sku = trim($v['sku']);
     if ($sku !== '') {
         $d = db()->prepare("SELECT 1 FROM products WHERE sku = ? AND id <> ? LIMIT 1");
@@ -46,7 +56,12 @@ function product_save_from_post(int $id = 0): array {
         $notes[] = $synced === 'out_of_stock' ? 'Stock is 0, so it shows as "Sold out" with a Notify-me button.' : 'Stock was added, so it\'s back on sale.';
         $status = $synced;
     }
-    $cat  = $v['category_id'] !== '' ? (int)$v['category_id'] : null;
+    if ($catRow && $catRow['status'] !== 'active') {
+        $notes[] = "The category “{$catRow['name']}” is hidden, so customers can't open it yet — switch it on in Categories.";
+    }
+    if ($status === 'draft' || $status === 'inactive') {
+        $notes[] = 'This saree is ' . ($status === 'draft' ? 'a draft' : 'hidden') . ', so it is not on the store yet — set Status to "Live on store" to show it.';
+    }
     $vals = [
         $cat, $name, $sku ?: null,
         trim($v['short_description']) ?: null, trim($v['description']) ?: null,

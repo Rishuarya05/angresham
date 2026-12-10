@@ -7,8 +7,11 @@ if (!defined('ROOT_PATH')) { require_once __DIR__ . '/../config/config.php'; }
 $page_js    = $page_js ?? [];
 $active_nav = $active_nav ?? ($_SESSION['__active_nav'] ?? '');
 
-$nl_flash = $_SESSION['newsletter_flash'] ?? null;
-unset($_SESSION['newsletter_flash']);
+// The newsletter band ("The AngResham Circle") is shown on the homepage only;
+// a page can still opt in with $show_newsletter = true before including the footer.
+$show_newsletter = $show_newsletter ?? in_array('page-home', preg_split('/\s+/', (string)($body_class ?? '')), true);
+$nl_flash = $show_newsletter ? ($_SESSION['newsletter_flash'] ?? null) : null;
+if ($show_newsletter) { unset($_SESSION['newsletter_flash']); }
 
 $socials = [];
 foreach ([
@@ -25,7 +28,8 @@ $onlinePay    = razorpay_ready();
 ?>
 </main><!-- /.site-main -->
 
-<!-- Newsletter: "Join the AngResham Circle" -->
+<?php if ($show_newsletter): ?>
+<!-- Newsletter: "Join the AngResham Circle" (homepage only) -->
 <section class="circle" id="circle">
     <?= lx_mandala('circle-mandala') ?>
     <div class="container circle-inner">
@@ -47,6 +51,7 @@ $onlinePay    = razorpay_ready();
         </form>
     </div>
 </section>
+<?php endif; ?>
 
 <div class="lx-border" aria-hidden="true"></div>
 <footer class="site-footer">

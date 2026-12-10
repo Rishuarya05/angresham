@@ -419,38 +419,309 @@ function build_products_filter(array $g): array {
 }
 
 /**
- * Keyword search across name, color, fabric, occasion, short description and
- * category — plus natural price phrases like "under 2000" / "above 5000".
+ * Search synonyms: colour families ("purple" also finds lilac / plum / mauve…), Hindi colour
+ * names ("lal" = red), occasions and common spellings ("kanjeevaram" = "kanjivaram").
+ * word => the other words it should also find. Add new ones here, not in SQL.
+ */
+function search_synonyms(): array {
+    static $map = null;
+    if ($map === null) {
+        $groups = [
+            // colour families (key => what it should also find)
+            'red'    => ['crimson', 'maroon', 'wine', 'ruby', 'scarlet', 'cherry', 'burgundy', 'rani'],
+            'pink'   => ['rose', 'blush', 'magenta', 'fuchsia', 'rani', 'salmon', 'baby pink', 'onion'],
+            'purple' => ['lilac', 'lavender', 'plum', 'mauve', 'violet', 'magenta', 'orchid', 'aubergine', 'wine'],
+            'violet' => ['purple', 'lilac', 'lavender', 'plum', 'mauve'],
+            'blue'   => ['navy', 'teal', 'turquoise', 'aqua', 'sky', 'cobalt', 'indigo', 'peacock', 'firozi', 'royal'],
+            'green'  => ['mint', 'sage', 'teal', 'olive', 'emerald', 'bottle', 'parrot', 'mehendi', 'mehndi', 'pista', 'lime', 'sea green'],
+            'yellow' => ['mango', 'lemon', 'mustard', 'haldi', 'turmeric', 'butter'],
+            'orange' => ['peach', 'rust', 'coral', 'saffron', 'tangerine', 'apricot'],
+            'white'  => ['ivory', 'cream', 'off white', 'off-white', 'offwhite'],
+            'offwhite' => ['off white', 'off-white', 'ivory', 'cream'],
+            'cream'  => ['ivory', 'off white', 'off-white', 'offwhite', 'beige'],
+            'ivory'  => ['cream', 'off white', 'off-white', 'offwhite'],
+            'gold'   => ['golden', 'champagne'],
+            'golden' => ['gold', 'champagne'],
+            'silver' => ['grey', 'gray'],
+            'grey'   => ['gray', 'silver', 'charcoal', 'ash', 'smoke'],
+            'gray'   => ['grey', 'silver', 'charcoal', 'ash', 'smoke'],
+            'black'  => ['charcoal', 'ebony'],
+            'brown'  => ['beige', 'coffee', 'chocolate', 'tan', 'camel', 'mocha', 'copper', 'bronze', 'rust'],
+            'beige'  => ['nude', 'sand', 'fawn', 'cream'],
+            'maroon' => ['wine', 'burgundy'],
+            'navy'   => ['navy blue', 'ink blue'],
+            'multi'  => ['multicolour', 'multicolor', 'multi colour', 'patchwork'],
+            'multicolour' => ['multi', 'multicolor', 'patchwork'],
+            'multicolor'  => ['multi', 'multicolour', 'patchwork'],
+            // Hindi colour words
+            'lal'      => ['red', 'crimson', 'maroon'],
+            'gulabi'   => ['pink', 'rose', 'rani'],
+            'neela'    => ['blue', 'navy'],  'nila' => ['blue', 'navy'],  'neeli' => ['blue', 'navy'],
+            'hara'     => ['green'],         'hari' => ['green'],
+            'peela'    => ['yellow', 'mango', 'lemon', 'mustard'],  'pila' => ['yellow', 'mango', 'lemon', 'mustard'],  'peeli' => ['yellow', 'mango', 'lemon'],
+            'kala'     => ['black'],         'kali' => ['black'],
+            'safed'    => ['white', 'ivory', 'cream'],
+            'jamuni'   => ['purple', 'plum', 'lilac'],  'baingani' => ['purple', 'plum'],
+            'sunehra'  => ['gold', 'golden'],
+            'narangi'  => ['orange', 'peach'],
+            // occasions
+            'wedding'  => ['bridal', 'bride', 'shaadi'],
+            'bridal'   => ['wedding', 'bride'],
+            'shaadi'   => ['wedding', 'bridal'],
+            'party'    => ['cocktail', 'reception'],
+            'festive'  => ['festival', 'puja', 'diwali'],
+            'festival' => ['festive', 'puja'],
+            'daily'    => ['office', 'casual', 'everyday'],
+            'casual'   => ['daily', 'everyday'],
+        ];
+        // spellings that mean the same thing (every word finds all the others)
+        $same = [
+            ['kanjivaram', 'kanjeevaram', 'kanchipuram', 'kanjeevram', 'kanjivram', 'kanchi'],
+            ['banarasi', 'banarsi', 'benarasi', 'benarsi', 'varanasi'],
+            ['chanderi', 'chandheri'],
+            ['georgette', 'georgete', 'jorjet'],
+            ['chiffon', 'chifon', 'shifon'],
+            ['organza', 'organja'],
+            ['kasavu', 'kerala'],
+            ['sequin', 'sequins', 'sequinned', 'sequined', 'sitara'],
+            ['embroidered', 'embroidery'],
+            ['zari', 'jari'],
+        ];
+        $map = $groups;
+        foreach ($same as $set) {
+            foreach ($set as $word) {
+                $map[$word] = array_values(array_unique(array_merge($map[$word] ?? [], array_diff($set, [$word]))));
+            }
+        }
+    }
+    return $map;
+}
+
+/**
+ * A word plus what it should also find (see search_synonyms()), and its plural / "-ish" stem.
+ * A family word finds its members; a specific shade ("lilac") finds only itself + spellings.
+ */
+function search_word_variants(string $w): array {
+    $map = search_synonyms();
+    $out = array_merge([$w], $map[$w] ?? []);
+    // plural / "-ish": "blues" → "blue", "pinkish" → "pink" (and that word's family)
+    $stem = null;
+    if (mb_strlen($w) > 4 && str_ends_with($w, 'ish')) { $stem = mb_substr($w, 0, -3); }
+    elseif (mb_strlen($w) > 3 && str_ends_with($w, 's') && !str_ends_with($w, 'ss')) { $stem = mb_substr($w, 0, -1); }
+    if ($stem !== null) { $out = array_merge($out, [$stem], $map[$stem] ?? []); }
+    return array_values(array_unique($out));
+}
+
+/** The colour family of a specific shade ("maroon" → "red"), so a search also shows similar shades. */
+function search_word_family(string $w): ?string {
+    static $parent = [
+        'red'    => ['maroon', 'crimson', 'wine', 'burgundy', 'scarlet', 'ruby', 'cherry', 'rani'],
+        'pink'   => ['rose', 'blush', 'magenta', 'fuchsia', 'salmon', 'onion', 'baby'],
+        'purple' => ['lilac', 'lavender', 'plum', 'mauve', 'violet', 'orchid', 'aubergine', 'jamuni', 'baingani'],
+        'blue'   => ['navy', 'teal', 'turquoise', 'aqua', 'sky', 'cobalt', 'indigo', 'peacock', 'firozi', 'royal', 'powder', 'ink'],
+        'green'  => ['mint', 'sage', 'olive', 'emerald', 'bottle', 'parrot', 'mehendi', 'mehndi', 'pista', 'lime', 'sea'],
+        'yellow' => ['mango', 'lemon', 'mustard', 'haldi', 'turmeric', 'butter'],
+        'orange' => ['peach', 'rust', 'coral', 'saffron', 'tangerine', 'apricot'],
+        'white'  => ['ivory', 'cream', 'offwhite', 'pearl', 'chalk'],
+        'grey'   => ['charcoal', 'ash', 'smoke', 'silver', 'steel'],
+        'brown'  => ['beige', 'coffee', 'chocolate', 'tan', 'camel', 'mocha', 'copper', 'bronze', 'nude', 'sand', 'fawn'],
+        'gold'   => ['champagne', 'golden', 'antique'],
+    ];
+    foreach ($parent as $family => $shades) {
+        if (in_array($w, $shades, true)) { return $family; }
+    }
+    return null;
+}
+
+/** Typing-mistake distance between two words (edits, counting a swapped pair of letters as one). */
+function search_typo_distance(string $a, string $b): int {
+    $la = strlen($a); $lb = strlen($b);
+    if (abs($la - $lb) > 2) { return 3; }
+    $d = [];
+    for ($i = 0; $i <= $la; $i++) { $d[$i][0] = $i; }
+    for ($j = 0; $j <= $lb; $j++) { $d[0][$j] = $j; }
+    for ($i = 1; $i <= $la; $i++) {
+        for ($j = 1; $j <= $lb; $j++) {
+            $d[$i][$j] = min($d[$i - 1][$j] + 1, $d[$i][$j - 1] + 1, $d[$i - 1][$j - 1] + ($a[$i - 1] === $b[$j - 1] ? 0 : 1));
+            if ($i > 1 && $j > 1 && $a[$i - 1] === $b[$j - 2] && $a[$i - 2] === $b[$j - 1]) { $d[$i][$j] = min($d[$i][$j], $d[$i - 2][$j - 2] + 1); }
+        }
+    }
+    return $d[$la][$lb];
+}
+
+/**
+ * Forgiving keyword search: any saree that matches even part of what was typed is shown,
+ * best matches first. Looks in name, colour, fabric, occasion, category, SKU, blouse colour,
+ * short and full description; price phrases ("under 2000", "below ₹2,000", "above 5k",
+ * "between 2000 and 5000") become filters and filler words ("saree", "for", "with"…) are ignored.
+ * Each word is matched separately and may also find (in falling order of weight):
+ * synonyms / colour family ("purple" → plum, "lal" → red), a word it begins ("purp" → purple),
+ * a corrected spelling ("pnik" → pink, "banrasi" → banarasi), similar shades ("lilac" → other
+ * purples), and — for 4+ letters — text inside a longer word ("ilac" → lilac).
+ * Order: sarees matching more of the typed words first, then by how strong the match is.
  */
 function search_products(string $q): array {
     $q = trim($q);
     if ($q === '') { return []; }
 
+    $num = static function (string $n, string $k = ''): float {
+        $v = (float)str_replace(',', '', $n);
+        return strtolower($k) === 'k' ? $v * 1000 : $v;
+    };
+    $amount = '(?:₹|rs\.?|inr)?\s*(\d[\d,]*(?:\.\d+)?)\s*(k\b)?';
     $priceMax = null;
     $priceMin = null;
-    if (preg_match('/(under|below|less than|upto|up to)\s*(?:₹\s*)?(\d{2,7})/iu', $q, $m)) {
-        $priceMax = (float)$m[2];
-        $q = trim(str_replace($m[0], '', $q));
-    } elseif (preg_match('/(above|over|more than)\s*(?:₹\s*)?(\d{2,7})/iu', $q, $m)) {
-        $priceMin = (float)$m[2];
-        $q = trim(str_replace($m[0], '', $q));
+    if (preg_match('/\bbetween\s*' . $amount . '\s*(?:and|to|-)\s*' . $amount . '/iu', $q, $m)) {
+        $priceMin = $num($m[1], $m[2] ?? '');
+        $priceMax = $num($m[3], $m[4] ?? '');
+        if ($priceMin > $priceMax) { [$priceMin, $priceMax] = [$priceMax, $priceMin]; }
+        $q = str_replace($m[0], ' ', $q);
+    } else {
+        if (preg_match('/\b(?:under|below|less than|upto|up to|within|max)\s*' . $amount . '/iu', $q, $m)) {
+            $priceMax = $num($m[1], $m[2] ?? '');
+            $q = str_replace($m[0], ' ', $q);
+        }
+        if (preg_match('/\b(?:above|over|more than|from|min)\s*' . $amount . '/iu', $q, $m)) {
+            $priceMin = $num($m[1], $m[2] ?? '');
+            $q = str_replace($m[0], ' ', $q);
+        }
     }
+
+    // Words to look for
+    $stop = ['saree', 'sarees', 'sari', 'saris', 'saaree', 'saare', 'sadi', 'sarri', 'for', 'the', 'a', 'an', 'and', 'with', 'in', 'of', 'on',
+             'to', 'or', 'colour', 'color', 'colours', 'colors', 'coloured', 'colored', 'shade', 'shades', 'wala', 'wali', 'wale',
+             'ka', 'ki', 'ke', 'me', 'mein', 'my', 'women', 'woman', 'ladies', 'under', 'below', 'above', 'over', 'from', 'between',
+             'upto', 'within', 'less', 'more', 'than', 'max', 'min', 'rs', 'inr', 'price'];
+    $q     = preg_replace('/\boff[\s\-]*white\b/iu', 'offwhite', $q);   // "off white" / "off-white" is one colour
+    $tokens = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($q), -1, PREG_SPLIT_NO_EMPTY);
+    $words  = array_values(array_unique(array_filter($tokens, fn($w) => !in_array($w, $stop, true) && (mb_strlen($w) > 1 || ctype_digit($w)))));
+    $words  = array_slice($words, 0, 8);
+    $filler = (bool)array_intersect($tokens, $stop);   // e.g. just "sarees"
 
     $where  = ["p.status IN ('active','out_of_stock')"];
     $params = [];
-
-    if ($q !== '') {
-        $like   = '%' . $q . '%';
-        $fields = ['p.name', 'p.color', 'p.fabric', 'p.occasion', 'p.short_description', 'c.name'];
-        $parts  = [];
-        foreach ($fields as $f) { $parts[] = "$f LIKE ?"; $params[] = $like; }
-        $where[] = '(' . implode(' OR ', $parts) . ')';
-    }
     if ($priceMax !== null) { $where[] = 'p.selling_price <= ?'; $params[] = $priceMax; }
     if ($priceMin !== null) { $where[] = 'p.selling_price >= ?'; $params[] = $priceMin; }
+    $order = ' ORDER BY p.is_featured DESC, p.created_at DESC, p.id DESC';
 
-    $tail = 'WHERE ' . implode(' AND ', $where) . ' ORDER BY p.is_featured DESC, p.created_at DESC';
-    return fetch_products($tail, $params);
+    if (!$words) {
+        // Only filler / a price was typed ("sarees", "under 3000"): show everything that fits.
+        // A lone letter ("q") or punctuation means nothing yet — no results.
+        if ($priceMax === null && $priceMin === null && !$filler) { return []; }
+        return fetch_products('WHERE ' . implode(' AND ', $where) . $order, $params);
+    }
+
+    // The searchable text of every live saree (one light query — the catalogue is small); ranked in PHP.
+    $norm = static fn($s): string => trim((string)preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtolower((string)$s)));
+    // field => weight. "Weak" fields only count the typed word itself or its corrected spelling,
+    // never a synonym ("…styled with an ivory blouse" is not a white saree).
+    $weights = ['color' => 6, 'sku' => 6, 'name' => 4, 'category_name' => 3, 'fabric' => 3, 'occasion' => 3,
+                'blouse_color' => 1, 'short_description' => 1, 'description' => 0.5];
+    $weak    = ['blouse_color' => true, 'short_description' => true, 'description' => true];
+    $stmt = db()->prepare(
+        "SELECT p.id, p.name, p.color, p.fabric, p.occasion, p.sku, p.blouse_color, p.short_description, p.description, c.name AS category_name
+           FROM products p LEFT JOIN categories c ON c.id = p.category_id WHERE " . implode(' AND ', $where) . $order
+    );
+    $stmt->execute($params);
+    $docs = []; $vocab = [];
+    foreach ($stmt as $r) {
+        $doc = [];
+        foreach ($weights as $f => $_) {
+            $doc[$f] = ' ' . $norm($r[$f] ?? '') . ' ';   // spaces at both ends: ' ' . word = "starts a word"
+            if (!isset($weak[$f]) || $f === 'short_description') {
+                foreach (explode(' ', $doc[$f]) as $t) { if (strlen($t) >= 3 && !ctype_digit($t)) { $vocab[$t] = true; } }
+            }
+        }
+        $docs[(int)$r['id']] = $doc;
+    }
+    if (!$docs) { return []; }
+    $synonyms = search_synonyms();
+    foreach (array_keys($synonyms) as $t) { $vocab[$t] = true; }
+
+    // What each typed word may match: [text => [weight factor, also counts in weak fields]]
+    $terms = [];
+    foreach ($words as $w) {
+        $vs  = [];
+        $add = static function (array &$vs, string $v, float $f, bool $weakOk) use ($norm): void {
+            $v = $norm($v);
+            if ($v === '') { return; }
+            $vs[$v] = [max($f, $vs[$v][0] ?? 0), $weakOk || ($vs[$v][1] ?? false)];
+        };
+        // 1.0 the word / its plural stem · 0.8 its synonyms & colour family
+        foreach (search_word_variants($w) as $v) {
+            $own = $v === $w || (str_starts_with($w, $v) && strlen($w) - strlen($v) <= 3);
+            $add($vs, $v, $own ? 1.0 : 0.8, $own);
+        }
+        // 0.9 a known word it begins, still being typed ("purp" → purple, "kanji" → kanjivaram)
+        if (strlen($w) >= 3) {
+            foreach ($synonyms as $k => $_) {
+                if ($k !== $w && str_starts_with((string)$k, $w)) {
+                    foreach (search_word_variants((string)$k) as $v) { $add($vs, $v, $v === $k ? 0.9 : 0.75, false); }
+                }
+            }
+        }
+        // 0.9 words typed without a space ("partywear" → party + wear, "redsaree" → red)
+        if (strlen($w) >= 6 && !isset($vocab[$w])) {
+            for ($i = 3, $n = strlen($w); $i <= $n - 3; $i++) {
+                $a = substr($w, 0, $i); $b = substr($w, $i);
+                $okA = isset($vocab[$a]) || in_array($a, $stop, true);
+                $okB = isset($vocab[$b]) || in_array($b, $stop, true);
+                if ($okA && $okB) {
+                    foreach ([$a, $b] as $part) {
+                        if (in_array($part, $stop, true)) { continue; }
+                        foreach (search_word_variants($part) as $v) { $add($vs, $v, $v === $part ? 0.9 : 0.7, $v === $part); }
+                    }
+                }
+            }
+        }
+        // 0.65 a corrected spelling ("pnik" → pink, "banrasi" → banarasi, "purpel" → purple)
+        $fixed = [];
+        if (strlen($w) >= 4 && !isset($vocab[$w])) {
+            $maxD = strlen($w) >= 7 ? 2 : 1;
+            foreach (array_keys($vocab) as $t) {
+                $t = (string)$t;
+                if ((abs(strlen($t) - strlen($w)) <= $maxD && search_typo_distance($w, $t) <= $maxD)
+                    || (strlen($w) >= 5 && strlen($t) > strlen($w) && search_typo_distance($w, substr($t, 0, strlen($w))) <= 1)) {
+                    $fixed[] = $t;
+                }
+            }
+            foreach ($fixed as $t) {
+                foreach (search_word_variants($t) as $v) { $add($vs, $v, $v === $t ? 0.65 : 0.55, $v === $t); }
+            }
+        }
+        // 0.5 similar shades of the same colour ("lilac" → other purples, "maroon" → reds)
+        foreach (array_merge([$w], $fixed) as $base) {
+            if ($fam = search_word_family($base)) {
+                foreach (search_word_variants($fam) as $v) { $add($vs, $v, 0.5, false); }
+            }
+        }
+        $terms[] = $vs;
+    }
+
+    $ranked = []; $pos = 0;
+    foreach ($docs as $id => $doc) {
+        $hits = 0; $score = 0.0;
+        foreach ($terms as $vs) {
+            $best = 0.0;
+            foreach ($weights as $f => $wt) {
+                if ($wt <= $best || $doc[$f] === '  ') { continue; }
+                foreach ($vs as $v => [$tier, $weakOk]) {
+                    if (isset($weak[$f]) && !$weakOk) { continue; }
+                    $s = $wt * $tier;
+                    if ($s <= $best) { continue; }
+                    $v = (string)$v;
+                    if (strpos($doc[$f], ' ' . $v) !== false) { $best = $s; }                                            // starts a word
+                    elseif (strlen($v) >= 4 && strpos($doc[$f], $v) !== false) { $best = max($best, $s * 0.4); }         // inside a word
+                }
+            }
+            if ($best > 0) { $hits++; $score += $best; }
+        }
+        if ($hits > 0) { $ranked[] = [$hits, $score, $pos, $id]; }
+        $pos++;
+    }
+    // More of the typed words first, then the stronger match, then featured / newest (the SQL order).
+    usort($ranked, fn($a, $b) => [$b[0], $b[1], $a[2]] <=> [$a[0], $a[1], $b[2]]);
+    return products_by_ids(array_column($ranked, 3));
 }
 
 /** Distinct non-empty values of a product column (for filter dropdowns). */

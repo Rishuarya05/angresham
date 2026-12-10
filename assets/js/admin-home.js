@@ -23,15 +23,6 @@
         sync();
     });
 
-    // Art of the Loom form: the search word only matters when the card opens a search
-    document.querySelectorAll('select[data-opens]').forEach(sel => {
-        const field = sel.form && sel.form.querySelector('[data-word-field]');
-        if (!field) return;
-        const sync = () => { field.hidden = sel.value !== 'search'; };
-        sel.addEventListener('change', sync);
-        sync();
-    });
-
     // Pickers
     document.querySelectorAll('[data-pick]').forEach(box => {
         const items = sources[box.dataset.pick] || [];

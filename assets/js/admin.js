@@ -537,10 +537,6 @@
                 inner = '<div class="fp-frame" style="--r:' + p.ratio + ';--w:' + (+p.width || 300) + 'px"><span class="fp-photo" ' + pos + '></span><span class="fp-veil"></span>' +
                         '<span class="fp-copy"><b>' + escHtml(val('title') || 'Grace in Every Drape') + '</b>' +
                         (val('subtitle') ? '<small>' + escHtml(val('subtitle')) + '</small>' : '') + '<i>Shop Now</i></span></div>';
-            } else if (p.kind === 'loom') {
-                inner = '<div class="fp-frame" style="--r:' + p.ratio + ';--w:' + (+p.width || 150) + 'px"><span class="fp-photo" ' + pos + '></span><span class="fp-veil"></span>' +
-                        '<span class="fp-num">01</span><span class="fp-copy">' + (val('region') ? '<small>' + escHtml(val('region')) + '</small>' : '') +
-                        '<b>' + escHtml(val('name') || 'Banarasi') + '</b>' + (val('text') ? '<span>' + escHtml(val('text')) + '</span>' : '') + '<i>Explore →</i></span></div>';
             } else if (p.kind === 'offer') {
                 inner = '<div class="fp-frame" style="--r:' + p.ratio + ';--w:' + (+p.width || 300) + 'px"><span class="fp-photo" ' + pos + '></span>' +
                         '<span class="fp-copy"><small>' + escHtml(val('title') || 'Limited Time Offer') + '</small><b>' + escHtml(val('subtitle') || 'Flat 10% OFF') + '</b></span></div>';

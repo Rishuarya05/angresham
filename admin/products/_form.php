@@ -18,6 +18,14 @@ $opt = fn($a, $b) => (string)$a === (string)$b ? ' selected' : '';
                 <div class="form-grid">
                     <div class="form-field full"><label>Name <span class="req">*</span></label>
                         <input name="name" required maxlength="200" value="<?= e($v['name']) ?>" placeholder="e.g. Ruby Katan Silk Banarasi Saree"></div>
+                    <div class="form-field full"><label>Category<?= $categories ? ' <span class="req">*</span>' : '' ?></label>
+                        <select name="category_id"<?= $categories ? ' required' : '' ?>>
+                            <option value=""><?= $categories ? 'Choose a category…' : '— No categories yet —' ?></option>
+                            <?php foreach ($categories as $c): ?><option value="<?= (int)$c['id'] ?>"<?= $opt($c['id'], $v['category_id']) ?>><?= e($c['name']) ?><?= $c['status'] !== 'active' ? ' (hidden category)' : '' ?></option><?php endforeach; ?>
+                        </select>
+                        <small class="hint"><?= $categories
+                            ? 'The saree shows on this category\'s page (menu, homepage and Shop filters). Without one it only appears under All Sarees.'
+                            : 'Add categories in <a href="' . e(url('admin/categories/manage-categories.php')) . '">Categories</a> so customers can browse by type.' ?></small></div>
                     <div class="form-field full"><label>Short description</label>
                         <input name="short_description" maxlength="250" value="<?= e($v['short_description']) ?>" placeholder="One line shown under the title on the product page">
                         <small class="hint">Shown under the price and in search results.</small></div>
@@ -61,12 +69,6 @@ $opt = fn($a, $b) => (string)$a === (string)$b ? ' selected' : '';
                         <?php foreach (PRODUCT_STATUSES as $k => $lbl): ?><option value="<?= $k ?>"<?= $opt($k, $v['status']) ?>><?= e($lbl) ?></option><?php endforeach; ?>
                     </select>
                     <small class="hint">Drafts and hidden sarees never appear on the store.</small>
-                </div>
-                <div class="form-field" style="margin-top:14px;"><label>Category</label>
-                    <select name="category_id">
-                        <option value="">— No category —</option>
-                        <?php foreach ($categories as $c): ?><option value="<?= (int)$c['id'] ?>"<?= $opt($c['id'], $v['category_id']) ?>><?= e($c['name']) ?><?= $c['status'] !== 'active' ? ' (hidden category)' : '' ?></option><?php endforeach; ?>
-                    </select>
                 </div>
                 <div class="toggle-list">
                     <label class="toggle-row"><span><b>Featured</b><small>Shown in Best Sellers and the bridal edit (while those are on Automatic in Homepage sections)</small></span>

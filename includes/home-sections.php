@@ -4,7 +4,8 @@
  * Each section is either "auto" (the built-in rule, exactly as before) or "manual" (the admin's own
  * picks, in their order). Stored in `settings` as JSON: home_occasion / home_best / home_bridal =
  * {"mode":"auto|manual","ids":[…]}. The picks are kept while "auto" is on, so switching back is one click.
- * Used by home/index.php and admin/homepage/index.php.
+ * The "Shop the video" row (home_videos, Admin → Homepage sections → Videos) is at the end of this file.
+ * Used by home/index.php, admin/homepage/index.php and admin/homepage/videos.php.
  */
 
 const HOME_SECTIONS = [
@@ -113,68 +114,102 @@ function home_occasion_tiles(array $cats): array {
     return home_occasion_default();
 }
 
-/* ---- The Art of the Loom (weave cards: photo, name, line above it, short text, link) ---- */
+/* ---- Shop the video (short saree videos with a Shop button; Admin → Homepage sections → Videos) ---- */
 
-const LOOM_MAX       = 8;     // two rows of four on a computer
-const LOOM_PHOTO_MAX = 900;   // cards are ~275 px wide on screen
-const LOOM_TONES     = ['maroon' => 'Maroon', 'plum' => 'Plum', 'rose' => 'Rose', 'gold' => 'Gold'];
+const VIDEO_MAX         = 10;          // videos in the homepage row
+const VIDEO_MAX_MB      = 25;          // largest file the server keeps (the admin's browser makes them ~2–6 MB first)
+const VIDEO_MAX_SECONDS = 60;          // longer videos are cut to their first minute while they are compressed
+const VIDEO_POSTER_MAX  = 720;         // cover picture shown until the video starts (cards are ~240 px wide)
+const VIDEO_DIR         = 'assets/uploads/videos/';
 
-/** The original four cards (used until the admin changes anything). */
-function loom_default_cards(): array {
-    $card = fn($id, $name, $region, $tone, $text) => ['id' => $id, 'name' => $name, 'region' => $region, 'text' => $text, 'tone' => $tone, 'image' => '', 'link' => 'search', 'word' => $name, 'cat' => 0];
+/** One video with every field present and sane. */
+function home_video_clean(array $v): array {
     return [
-        $card('banarasi',    'Banarasi',    'Varanasi · Uttar Pradesh',  'maroon', 'Mughal-inspired brocades woven with shimmering zari — the heirloom of North Indian weddings.'),
-        $card('kanjeevaram', 'Kanjeevaram', 'Kanchipuram · Tamil Nadu',  'plum',   'Rich mulberry silk with bold contrast borders, interlocked by hand to last a lifetime.'),
-        $card('chanderi',    'Chanderi',    'Chanderi · Madhya Pradesh', 'rose',   'Sheer, feather-light weaves scattered with delicate buttis for graceful daytime elegance.'),
-        $card('paithani',    'Paithani',    'Paithan · Maharashtra',     'gold',   'Peacock and lotus motifs in lustrous silk, with a pallu that glows as it catches the light.'),
+        'id'      => preg_replace('/[^a-z0-9]/', '', strtolower((string)($v['id'] ?? ''))) ?: bin2hex(random_bytes(4)),
+        'video'   => video_rel_path((string)($v['video'] ?? '')),
+        'poster'  => video_rel_path((string)($v['poster'] ?? '')),
+        'product' => (int)($v['product'] ?? 0),
+        'link'    => video_link_clean((string)($v['link'] ?? '')),
+        'sound'   => !empty($v['sound']),
+        'size'    => max(0, (int)($v['size'] ?? 0)),
     ];
 }
 
-/** One card with every field present and sane. */
-function loom_card_clean(array $c): array {
-    $name = trim((string)($c['name'] ?? ''));
-    return [
-        'id'     => preg_replace('/[^a-z0-9]/', '', strtolower((string)($c['id'] ?? ''))) ?: bin2hex(random_bytes(4)),
-        'name'   => $name,
-        'region' => trim((string)($c['region'] ?? '')),
-        'text'   => trim((string)($c['text'] ?? '')),
-        'tone'   => isset(LOOM_TONES[$c['tone'] ?? '']) ? $c['tone'] : 'maroon',
-        'image'  => trim((string)($c['image'] ?? '')),
-        'link'   => ($c['link'] ?? '') === 'category' ? 'category' : 'search',
-        'word'   => trim((string)($c['word'] ?? '')) ?: $name,
-        'cat'    => (int)($c['cat'] ?? 0),
-    ];
+/** Only files inside assets/uploads/videos/ are ever used (or deleted). */
+function video_rel_path(string $p): string {
+    $p = trim($p);
+    return ($p !== '' && strpos($p, VIDEO_DIR) === 0 && strpos($p, '..') === false) ? $p : '';
 }
 
-/** true once the admin has saved their own set of cards (an empty set hides the section). */
-function loom_is_custom(): bool {
-    $v = json_decode((string)get_setting('home_loom', ''), true);
-    return is_array($v) && isset($v['cards']) && is_array($v['cards']);
+/** A link to the same video elsewhere (Instagram reel, Facebook, YouTube …): http(s) only, else ''. */
+function video_link_clean(string $url): string {
+    $url = trim($url);
+    if ($url === '') { return ''; }
+    if (!preg_match('#^https?://#i', $url)) { $url = 'https://' . ltrim($url, '/'); }
+    return (filter_var($url, FILTER_VALIDATE_URL) && preg_match('#^https?://[^/\s]+\.[^/\s]+#i', $url)) ? mb_substr($url, 0, 500) : '';
 }
 
-/** The cards to show, in order. */
-function loom_cards(): array {
-    $v = json_decode((string)get_setting('home_loom', ''), true);
-    if (is_array($v) && isset($v['cards']) && is_array($v['cards'])) {
-        return array_values(array_filter(array_map('loom_card_clean', $v['cards']), fn($c) => $c['name'] !== ''));
+/** Which icon a link gets: instagram | facebook | youtube | link. */
+function video_link_kind(string $url): string {
+    $host = strtolower((string)parse_url($url, PHP_URL_HOST));
+    $host = preg_replace('/^(www|m|web)\./', '', $host);
+    if ($host === 'instagram.com' || $host === 'instagr.am') { return 'instagram'; }
+    if (in_array($host, ['facebook.com', 'fb.watch', 'fb.com'], true)) { return 'facebook'; }
+    if (in_array($host, ['youtube.com', 'youtu.be'], true)) { return 'youtube'; }
+    return 'link';
+}
+
+function video_link_label(string $kind): string {
+    return ['instagram' => 'Instagram', 'facebook' => 'Facebook', 'youtube' => 'YouTube'][$kind] ?? 'the original post';
+}
+
+/** Small round icon for the link (inline SVG, currentColor). */
+function video_link_icon(string $kind): string {
+    switch ($kind) {
+        case 'instagram':
+            return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r=".6" fill="currentColor"/></svg>';
+        case 'facebook':
+            return '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7.6h2.6l.4-3h-3V8.5c0-.9.3-1.5 1.6-1.5h1.6V4.3c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.9v3h2.6V21h3Z"/></svg>';
+        case 'youtube':
+            return '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2C2 8.8 2 12 2 12s0 3.2.4 4.8a2.5 2.5 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8c.4-1.6.4-4.8.4-4.8s0-3.2-.4-4.8ZM10 15V9l5.2 3L10 15Z"/></svg>';
     }
-    return loom_default_cards();
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
 }
 
-function save_loom_cards(array $cards): void {
-    $cards = array_slice(array_values(array_map('loom_card_clean', $cards)), 0, LOOM_MAX);
-    set_setting('home_loom', json_encode(['cards' => $cards], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'json', 'homepage');
+/** Every saved video, in the admin's order (the admin page). */
+function home_videos_all(): array {
+    $v = json_decode((string)get_setting('home_videos', ''), true);
+    $list = is_array($v) && isset($v['videos']) && is_array($v['videos']) ? $v['videos'] : [];
+    return array_values(array_filter(array_map('home_video_clean', $list), fn($x) => $x['video'] !== ''));
 }
 
-/** Where a card goes: its category page (while that category is on the store), else a search for its word. */
-function loom_card_href(array $c): string {
-    static $cats = null;
-    if ($cats === null) {
-        $cats = [];
-        foreach (db()->query("SELECT id, slug FROM categories WHERE status = 'active'") as $r) { $cats[(int)$r['id']] = $r['slug']; }
+function save_home_videos(array $videos): void {
+    $videos = array_slice(array_values(array_map('home_video_clean', $videos)), 0, VIDEO_MAX);
+    set_setting('home_videos', json_encode(['videos' => $videos], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'json', 'homepage');
+}
+
+/**
+ * What the homepage shows: videos whose file is there and whose saree is on the store
+ * (active or sold out — the product page then offers "Notify me"). Each gets its product row as 'p'.
+ */
+function home_videos(): array {
+    $all = home_videos_all();
+    if (!$all) { return []; }
+    $products = [];
+    foreach (products_by_ids(array_column($all, 'product')) as $p) { $products[(int)$p['id']] = $p; }
+    $out = [];
+    foreach ($all as $v) {
+        $p = $products[$v['product']] ?? null;
+        if (!$p || !in_array($p['status'] ?? '', ['active', 'out_of_stock'], true)) { continue; }   // hidden / deleted saree
+        if (!is_file(ROOT_PATH . '/' . $v['video'])) { continue; }
+        $v['p'] = $p;
+        $out[] = $v;
     }
-    if ($c['link'] === 'category' && isset($cats[$c['cat']])) {
-        return url('products/?category=' . rawurlencode($cats[$c['cat']]));
-    }
-    return url('search/?q=' . rawurlencode($c['word'] ?: $c['name']));
+    return $out;
+}
+
+/** Delete an uploaded video or cover picture (only ever inside assets/uploads/videos/). */
+function drop_video_file(string $p): void {
+    $p = video_rel_path($p);
+    if ($p !== '' && is_file(ROOT_PATH . '/' . $p)) { @unlink(ROOT_PATH . '/' . $p); }
 }
