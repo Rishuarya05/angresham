@@ -200,3 +200,59 @@
 /* Admin preview of a hidden/draft saree */
 .pd-preview-note { margin: 0 0 14px; padding: 10px 16px; border-radius: 12px; background: #FFF4DE; border: 1px solid #EED6A3; color: #6E4E10; font-size: 13.5px; }
 .pd-preview-note a { color: var(--maroon); font-weight: 600; text-decoration: underline; margin-left: 6px; }
+
+/* ---------- Review photos (products/review-photos.js) ---------- */
+.review-flash.warn { background: #FFF4DE; color: #8A5A10; }
+.rv-photo-field { display: flex; flex-direction: column; gap: 8px; }
+.rv-photo-label { font-size: 13px; font-weight: 500; color: var(--ink); }
+.rv-photo-label small { font-weight: 400; color: var(--muted); }
+.rv-photo-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.rv-photo-old, .rv-photo-new, .rv-photo-add {
+    position: relative; width: 74px; height: 74px; flex: none; border-radius: 12px; overflow: hidden;
+}
+.rv-photo-old img, .rv-photo-new img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rv-photo-old { cursor: pointer; }
+.rv-photo-old input { position: absolute; opacity: 0; pointer-events: none; }
+.rv-photo-old span {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 0; text-align: center;
+    font-size: 10.5px; font-weight: 600; color: #fff; background: rgba(40,10,16,.62);
+}
+.rv-photo-old.is-removed img { opacity: .3; filter: grayscale(1); }
+.rv-photo-old.is-removed span { background: #C0384B; }
+.rv-photo-old.is-removed span::before { content: "✓ "; }
+.rv-photo-new button {
+    position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%;
+    display: grid; place-items: center; font-size: 11px; line-height: 1; color: #fff; background: rgba(40,10,16,.72);
+}
+.rv-photo-add {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer;
+    border: 1.5px dashed rgba(183,110,121,.6); background: #FFFBF6; color: var(--rose-gold);
+    font-size: 11px; font-weight: 600; transition: background .2s, border-color .2s;
+}
+.rv-photo-add[hidden] { display: none; }
+.rv-photo-add:hover { background: var(--soft-pink); border-color: var(--rose-gold); }
+.rv-photo-add svg { width: 22px; height: 22px; }
+.rv-photo-add input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.rv-photo-note { font-size: 12px; color: var(--muted); }
+.rv-photo-note:empty { display: none; }
+
+.rv-photos { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.rv-photo { width: 76px; height: 76px; border-radius: 12px; overflow: hidden; display: block; box-shadow: 0 0 0 1px var(--line); }
+.rv-photo img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .4s ease; }
+.rv-photo:hover img { transform: scale(1.06); }
+
+.rv-viewer {
+    position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 56px 16px;
+    background: rgba(20,6,10,.9);
+}
+.rv-viewer[hidden] { display: none; }
+.rv-viewer img { max-width: 100%; max-height: 100%; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.rv-v-btn {
+    position: absolute; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 24px; line-height: 1; color: #fff; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.3);
+}
+.rv-v-btn:hover { background: rgba(255,255,255,.26); }
+.rv-v-close { top: 14px; right: 14px; font-size: 16px; }
+.rv-v-prev { left: 14px; top: 50%; margin-top: -22px; }
+.rv-v-next { right: 14px; top: 50%; margin-top: -22px; }
+.rv-viewer.single .rv-v-prev, .rv-viewer.single .rv-v-next { display: none; }

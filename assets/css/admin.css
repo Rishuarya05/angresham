@@ -1152,3 +1152,19 @@ ol.mini-list, ol.sc-steps, ol.timeline, ol.order-steps { list-style: none; paddi
 
 /* no zoom */
 html { touch-action: manipulation; }   /* no double-tap zoom (the site does not zoom — see assets/js/no-zoom.js) */
+
+/* Settings → Email (admin/settings/email.php) */
+.mail-raw { display: block; margin-top: 6px; opacity: .8; word-break: break-word; }
+.mail-remove { margin-top: 12px; }
+.mail-fails { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.mail-fails li { font-size: 13px; line-height: 1.45; padding: 10px 12px; border-radius: 12px; background: #FBF4E8; color: #5A4226; }
+.mail-fails li b { display: block; font-size: 12px; color: var(--maroon); }
+.mail-fails li small { display: block; margin-top: 4px; font-size: 11.5px; color: var(--ad-muted); word-break: break-word; }
+
+/* Admin → Reviews: customers' photos */
+.rev-photos { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 12px; }
+.rev-photo { position: relative; width: 84px; height: 84px; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px var(--ad-line); }
+.rev-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rev-photo form { position: absolute; top: 4px; right: 4px; }
+.rev-photo-x { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: rgba(40, 10, 16, .72); color: #fff; border: 0; cursor: pointer; }
+.rev-photo-x:hover { background: var(--pill-red-fg); }

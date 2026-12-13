@@ -243,6 +243,12 @@ body.ag-install-on .wa-float { translate: 0 -58px; }
     body:has(.pd-bar) .ag-install { bottom: calc(80px + 16px + env(safe-area-inset-bottom, 0px)); }
 }
 @media (min-width: 900px) { body:has(#coBar) .ag-install { bottom: 96px; } }   /* above the Place Order bar */
+/* Desktop: WhatsApp sits right above the Install button, same right edge (there is no bottom bar to clear;
+   main.css's desktop "bottom: 24px" came before its own base rule, so it never applied) */
+@media (min-width: 900px) {
+    .wa-float { right: 24px; bottom: 24px; }
+    body:has(#coBar) .wa-float { bottom: 96px; }
+}
 @media (prefers-reduced-motion: reduce) { .ag-install, .ai-btn { transition: none; } .ag-install.show .ai-ic svg { animation: none; } }
 
 .ai-sheet {

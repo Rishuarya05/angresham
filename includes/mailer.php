@@ -9,9 +9,28 @@
  */
 if (!defined('ROOT_PATH')) { require_once __DIR__ . '/../config/config.php'; }
 
+/**
+ * SMTP settings. Base values come from config/mail-config.php (+ config/mail-config.local.php);
+ * a Gmail address + App Password saved in Admin → Settings → Email (settings mail_username /
+ * mail_password / mail_from_name) wins when both are filled in, so the owner can set it up
+ * without editing files on the server. $cfg['source'] = admin | file | '' (not set up).
+ */
 function mail_config(): array {
     static $cfg = null;
-    if ($cfg === null) { $cfg = require ROOT_PATH . '/config/mail-config.php'; }
+    if ($cfg === null) {
+        $cfg = require ROOT_PATH . '/config/mail-config.php';
+        $cfg['source'] = trim((string)($cfg['username'] ?? '')) !== '' && trim((string)($cfg['password'] ?? '')) !== '' ? 'file' : '';
+        $u = trim((string)get_setting('mail_username', ''));
+        $p = str_replace(' ', '', (string)get_setting('mail_password', ''));
+        if ($u !== '' && $p !== '') {
+            $cfg['username']   = $u;
+            $cfg['password']   = $p;
+            $cfg['from_email'] = $u;          // Gmail sends only as the signed-in address
+            $cfg['source']     = 'admin';
+            $name = trim((string)get_setting('mail_from_name', ''));
+            if ($name !== '') { $cfg['from_name'] = $name; }
+        }
+    }
     return $cfg;
 }
 
@@ -28,22 +47,31 @@ function mail_transport_available(): bool {
 }
 
 /**
- * Deliver one message to the configured SMTP server (Gmail: implicit SSL on 465, or STARTTLS on 587).
+ * Open an SMTP session, sign in, run $then($step) and close.
+ * Gmail: implicit SSL on 465, or STARTTLS on 587. When the configured port can't be reached
+ * (some hosts block one of them) the other one is tried before giving up.
  * Throws RuntimeException with the server's reply on any refusal. Credentials never appear in errors.
  */
-function smtp_send(array $c, string $to, string $toName, string $subject, string $html, string $text): void {
+function smtp_session(array $c, callable $then): void {
     $host    = (string)$c['host'];
     $port    = (int)$c['port'];
-    $enc     = strtolower((string)($c['encryption'] ?? 'ssl'));
+    $enc     = strtolower((string)($c['encryption'] ?? 'ssl')) === 'tls' ? 'tls' : 'ssl';
     $timeout = max(3, (int)($c['timeout'] ?? 10));
     $user    = trim((string)$c['username']);
     $pass    = str_replace(' ', '', (string)$c['password']);
-    $from    = trim((string)($c['from_email'] ?: $user));
-    $fromNm  = (string)($c['from_name'] ?? 'AngResham');
 
+    $tries = [[$enc, $port]];
+    if (stripos($host, 'gmail.com') !== false) {
+        $tries[] = $enc === 'ssl' ? ['tls', 587] : ['ssl', 465];
+    }
     $ctx = stream_context_create(['ssl' => ['verify_peer' => true, 'verify_peer_name' => true, 'peer_name' => $host]]);
-    $fp  = @stream_socket_client(($enc === 'ssl' ? 'ssl://' : 'tcp://') . $host . ':' . $port, $errno, $errstr, $timeout, STREAM_CLIENT_CONNECT, $ctx);
-    if (!$fp) { throw new RuntimeException("Could not connect to $host:$port — $errstr ($errno)"); }
+    $fp = null; $fails = [];
+    foreach ($tries as [$e, $p]) {
+        $fp = @stream_socket_client(($e === 'ssl' ? 'ssl://' : 'tcp://') . $host . ':' . $p, $errno, $errstr, $timeout, STREAM_CLIENT_CONNECT, $ctx);
+        if ($fp) { $enc = $e; break; }
+        $fails[] = "$p: " . ($errstr !== '' ? $errstr : 'no answer') . " ($errno)";
+    }
+    if (!$fp) { throw new RuntimeException("Could not connect to $host — " . implode('; ', $fails)); }
     stream_set_timeout($fp, $timeout);
 
     $read = function () use ($fp): string {
@@ -58,11 +86,9 @@ function smtp_send(array $c, string $to, string $toName, string $subject, string
         if ($line !== null) { fwrite($fp, $line . "\r\n"); }
         $resp = $read();
         if (!in_array((int)substr($resp, 0, 3), $expect, true)) {
-            throw new RuntimeException("SMTP $label refused: " . trim($resp));
+            throw new RuntimeException("SMTP $label refused: " . ($resp === '' ? 'no reply (timed out)' : trim($resp)));
         }
     };
-    $header = fn(string $v): string => preg_match('/[^\x20-\x7E]/', $v) ? '=?UTF-8?B?' . base64_encode($v) . '?=' : $v;
-    $clean  = fn(string $v): string => trim(str_replace(["\r", "\n"], ' ', $v));
 
     try {
         $helo = preg_replace('/[^a-z0-9.\-]/i', '', (string)($_SERVER['SERVER_NAME'] ?? 'localhost')) ?: 'localhost';
@@ -78,6 +104,26 @@ function smtp_send(array $c, string $to, string $toName, string $subject, string
         $step('AUTH LOGIN', [334], 'AUTH');
         $step(base64_encode($user), [334], 'login (username)');
         $step(base64_encode($pass), [235], 'login (check the Gmail App Password)');
+        $then($step, $fp);
+        fwrite($fp, "QUIT\r\n");
+    } finally {
+        fclose($fp);
+    }
+}
+
+/** Only checks that the server accepts the login (nothing is sent). Throws like smtp_session(). */
+function smtp_login_check(array $c): void {
+    smtp_session($c, function () {});
+}
+
+/** Deliver one message through the configured SMTP server. Throws like smtp_session(). */
+function smtp_send(array $c, string $to, string $toName, string $subject, string $html, string $text): void {
+    $from   = trim((string)($c['from_email'] ?: $c['username']));
+    $fromNm = (string)($c['from_name'] ?? 'AngResham');
+    $header = fn(string $v): string => preg_match('/[^\x20-\x7E]/', $v) ? '=?UTF-8?B?' . base64_encode($v) . '?=' : $v;
+    $clean  = fn(string $v): string => trim(str_replace(["\r", "\n"], ' ', $v));
+
+    smtp_session($c, function (callable $step) use ($from, $fromNm, $to, $toName, $subject, $html, $text, $header, $clean) {
         $step("MAIL FROM:<$from>", [250], 'MAIL FROM');
         $step("RCPT TO:<$to>", [250, 251], 'RCPT TO');
         $step('DATA', [354], 'DATA');
@@ -104,10 +150,50 @@ function smtp_send(array $c, string $to, string $toName, string $subject, string
               . "--$boundary--";
         $message = preg_replace('/^\./m', '..', implode("\r\n", $headers) . "\r\n\r\n" . $body); // dot-stuffing
         $step($message . "\r\n.", [250], 'message');
-        fwrite($fp, "QUIT\r\n");
-    } finally {
-        fclose($fp);
+    });
+}
+
+/** Plain-words explanation of an SMTP error, for the admin (Settings → Email). */
+function mail_error_help(string $err): string {
+    $e = strtolower($err);
+    if (strpos($e, 'could not connect') !== false) {
+        return 'Your server could not reach Gmail (smtp.gmail.com, ports 465 and 587). The hosting company is probably blocking outgoing email — ask Hostinger support to allow SMTP connections to smtp.gmail.com.';
     }
+    if (strpos($e, '534') !== false || strpos($e, 'application-specific password') !== false) {
+        return 'Gmail needs an App Password here, not your normal Gmail password. Turn on 2-Step Verification, create an App Password and paste its 16 letters.';
+    }
+    if (strpos($e, '535') !== false || strpos($e, 'app password') !== false || strpos($e, 'login (') !== false) {
+        return 'Gmail refused the login: the Gmail address or the App Password is wrong (or the App Password was deleted). Create a new App Password in your Google account and save it again.';
+    }
+    if (strpos($e, '5.4.5') !== false || strpos($e, 'quota') !== false || strpos($e, 'limit') !== false) {
+        return 'This Gmail account reached its daily sending limit (about 500 emails a day). Emails will go again after 24 hours.';
+    }
+    if (strpos($e, 'rcpt') !== false) {
+        return 'Gmail refused the address it was sending to. Check that the email address is correct.';
+    }
+    if (strpos($e, 'timed out') !== false || strpos($e, '421') !== false || strpos($e, '454') !== false) {
+        return 'Gmail was busy or slow to answer. Try again in a few minutes.';
+    }
+    return 'Gmail did not accept the email. The exact reply is shown above.';
+}
+
+/** The latest failed sends from logs/mail.log: [['time' => …, 'error' => …], …] newest first. */
+function mail_recent_failures(int $max = 5): array {
+    $file = ROOT_PATH . '/logs/mail.log';
+    if (!is_file($file)) { return []; }
+    $size = filesize($file);
+    $fh = @fopen($file, 'rb');
+    if (!$fh) { return []; }
+    if ($size > 300000) { fseek($fh, -300000, SEEK_END); }
+    $txt = (string)stream_get_contents($fh);
+    fclose($fh);
+    preg_match_all('/^\[([0-9: -]{19})\] FAILED\n(?:.*\n){0,3}?Error: (.*)$/m', $txt, $m, PREG_SET_ORDER);
+    $out = [];
+    foreach (array_reverse($m) as $row) {
+        $out[] = ['time' => $row[1], 'error' => $row[2]];
+        if (count($out) >= $max) { break; }
+    }
+    return $out;
 }
 
 /** Development mode = errors displayed (config/config.php). Un-sent account links are then shown on screen. */

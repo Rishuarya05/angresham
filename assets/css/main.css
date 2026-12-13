@@ -253,8 +253,8 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 /* Mobile: keep only the centered brand in the header.
    Hamburger + search/wishlist/cart/profile are reachable via the bottom nav bar. */
 @media (max-width: 899.98px) {
-    /* wishlist / cart / profile live in the bottom bar on phones; search stays in the header */
-    .site-header:not(.site-header--maroon) .header-right .icon-btn:not(.search-btn) { display: none !important; }
+    /* wishlist / cart / profile live in the bottom bar on phones (no search icon in the header) */
+    .site-header:not(.site-header--maroon) .header-right .icon-btn { display: none !important; }
 }
 
 /* back button variant used on inner pages */

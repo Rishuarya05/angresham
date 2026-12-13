@@ -6,6 +6,7 @@ $tabs = [
     'website-settings.php'  => 'Website',
     'shipping-settings.php' => 'Shipping',
     'payment-settings.php'  => 'Payment',
+    'email.php'             => 'Email',
     'automation.php'        => 'Automation',
     'launch.php'            => 'Launch checklist',
     'account.php'           => 'My account',

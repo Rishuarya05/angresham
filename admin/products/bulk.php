@@ -66,6 +66,7 @@ switch ($action) {
         foreach (db()->query("SELECT image_url FROM product_images WHERE product_id IN ($in)")->fetchAll(PDO::FETCH_COLUMN) as $u) {
             delete_product_photo($u);   // kept if a past order shows it
         }
+        drop_review_photo_files("r.product_id IN ($in)");   // customers' review photos (rows cascade)
         db()->exec("DELETE FROM products WHERE id IN ($in)");
         $msg = "{$n} saree" . ($n === 1 ? '' : 's') . ' deleted. Past orders keep their details.';
         break;

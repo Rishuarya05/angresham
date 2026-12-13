@@ -43,6 +43,8 @@ $breakdown  = $rating['count'] > 0 ? rating_breakdown($id) : [];
 $me         = current_user();
 $canReview  = (bool)$me && !$adminPreview;   // any signed-in customer may review (admin approves before it shows)
 $myReview   = $me ? user_review((int)$me['id'], $id) : null;
+$rvPhotos   = review_photos_for(array_merge(array_column($reviews, 'id'), $myReview ? [(int)$myReview['id']] : []));   // [review id => photos]
+$myPhotos   = $myReview ? ($rvPhotos[(int)$myReview['id']] ?? []) : [];
 $reviewFlash = $_SESSION['review_flash'] ?? null;
 unset($_SESSION['review_flash']);
 
@@ -84,7 +86,7 @@ $page_jsonld = $jsonLd;
 $page_title     = $product['name'] . ' — AngResham';
 $page_desc      = $product['short_description'] ?: ('Buy ' . $product['name'] . ' at AngResham.');
 $page_css       = [url('products/product.css')];
-$page_js        = [url('products/product.js')];
+$page_js        = [url('products/product.js'), url('products/review-photos.js')];
 $active_nav     = 'shop';
 $header_variant = 'back';
 require_once __DIR__ . '/../includes/header.php';
@@ -301,7 +303,7 @@ $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
                             <?php if ($myReview): ?>
                                 <p class="rv-mine">Your review is <b><?= e($myReview['status'] === 'approved' ? 'published' : ($myReview['status'] === 'rejected' ? 'not published' : 'awaiting approval')) ?></b>. You can edit it below.</p>
                             <?php endif; ?>
-                            <form method="post" action="<?= url('products/submit-review.php') ?>" class="rv-form">
+                            <form method="post" action="<?= url('products/submit-review.php') ?>" class="rv-form" enctype="multipart/form-data">
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="product_id" value="<?= $id ?>">
                                 <div class="rv-stars-input" role="radiogroup" aria-label="Your rating">
@@ -312,6 +314,25 @@ $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
                                 </div>
                                 <input class="form-input" name="title" maxlength="150" placeholder="Headline (optional)" value="<?= e($myReview['title'] ?? '') ?>">
                                 <textarea class="form-textarea" name="body" minlength="10" maxlength="3000" required placeholder="How did the saree look, feel and drape?"><?= e($myReview['body'] ?? '') ?></textarea>
+                                <?php if (review_photos_ready()): ?>
+                                <div class="rv-photo-field" data-rv-photos data-max="<?= REVIEW_PHOTO_MAX ?>" data-have="<?= count($myPhotos) ?>">
+                                    <span class="rv-photo-label">Add photos <small>(optional, up to <?= REVIEW_PHOTO_MAX ?>)</small></span>
+                                    <div class="rv-photo-grid">
+                                        <?php foreach ($myPhotos as $ph): ?>
+                                            <label class="rv-photo-old" title="Tick to remove this photo">
+                                                <img src="<?= e(url($ph['path'])) ?>" alt="Your photo" loading="lazy">
+                                                <input type="checkbox" name="remove_photos[]" value="<?= (int)$ph['id'] ?>"><span>Remove</span>
+                                            </label>
+                                        <?php endforeach; ?>
+                                        <label class="rv-photo-add"<?= count($myPhotos) >= REVIEW_PHOTO_MAX ? ' hidden' : '' ?>>
+                                            <input type="file" name="photos[]" accept="image/jpeg,image/png,image/webp,image/*" multiple>
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2.5"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/></svg>
+                                            <span>Add photo</span>
+                                        </label>
+                                    </div>
+                                    <small class="rv-photo-note" aria-live="polite"></small>
+                                </div>
+                                <?php endif; ?>
                                 <button class="btn btn-primary btn-block" type="submit"><?= $myReview ? 'Update review' : 'Submit review' ?></button>
                                 <small class="rv-note">Reviews appear once our team has checked them.</small>
                             </form>
@@ -327,6 +348,13 @@ $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
                                 <?php if (!empty($r['title'])): ?><b><?= e($r['title']) ?></b><?php endif; ?>
                             </div>
                             <p><?= nl2br(e($r['body'])) ?></p>
+                            <?php if (!empty($rvPhotos[(int)$r['id']])): ?>
+                                <div class="rv-photos" data-rv-gallery>
+                                    <?php foreach ($rvPhotos[(int)$r['id']] as $ph): ?>
+                                        <a href="<?= e(url($ph['path'])) ?>" class="rv-photo" target="_blank" rel="noopener"><img src="<?= e(url($ph['path'])) ?>" alt="Photo from <?= e($r['display_name']) ?>'s review" loading="lazy"></a>
+                                    <?php endforeach; ?>
+                                </div>
+                            <?php endif; ?>
                             <div class="rv-meta">
                                 <span><?= e($r['display_name']) ?></span>
                                 <?php if (!empty($r['order_id'])): ?><span class="rv-verified">✓ Verified buyer</span><?php endif; ?>

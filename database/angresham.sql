@@ -13,6 +13,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 
 DROP TABLE IF EXISTS newsletter_subscribers;
 DROP TABLE IF EXISTS stock_alerts;
+DROP TABLE IF EXISTS review_photos;
 DROP TABLE IF EXISTS product_reviews;
 DROP TABLE IF EXISTS user_tokens;
 DROP TABLE IF EXISTS contact_messages;
@@ -455,6 +456,17 @@ CREATE TABLE product_reviews (
     CONSTRAINT fk_reviews_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
     CONSTRAINT fk_reviews_user    FOREIGN KEY (user_id)    REFERENCES users(id)    ON DELETE CASCADE,
     CONSTRAINT fk_reviews_order   FOREIGN KEY (order_id)   REFERENCES orders(id)   ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- Photos customers add to their review (up to 4; files in assets/uploads/reviews/)
+CREATE TABLE review_photos (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    review_id BIGINT UNSIGNED NOT NULL,
+    path VARCHAR(255) NOT NULL,
+    sort_order INT UNSIGNED NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_review_photos_review (review_id, sort_order),
+    CONSTRAINT fk_review_photos_review FOREIGN KEY (review_id) REFERENCES product_reviews(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- =========================

@@ -122,6 +122,7 @@ $cmdAction('shipments', 'Shipping charges & free-shipping limit', 'Settings → 
 $cmdAction('payments', 'Payment methods (COD / online)', 'Settings → Payment', 'admin/settings/payment-settings.php', 'razorpay cash on delivery');
 $cmdAction('settings', 'WhatsApp, support email & social links', 'Settings → Website', 'admin/settings/website-settings.php', 'contact instagram facebook gst invoice address');
 $cmdAction('download', 'Download a database backup', 'Launch checklist → Backup', 'admin/settings/launch.php', 'backup export save copy');
+$cmdAction('bell', 'Set up store emails (Gmail) / send a test email', 'Settings → Email', 'admin/settings/email.php', 'smtp gmail app password mail forgot password reset not sending test');
 $cmdAction('lock', 'Change admin password', 'Settings → My account', 'admin/settings/account.php', 'login email security');
 $cmdAction('user', 'Sign in from the store login page', 'Settings → My account', 'admin/settings/account.php', 'admin login website profile customer page switch');
 $cmdAction('store', 'View the store', 'Opens in a new tab', url(''), 'website shop', true);

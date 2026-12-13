@@ -66,6 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 db()->prepare("UPDATE products SET status = 'inactive' WHERE id = ?")->execute([$pid]);
                 $hidden++;
             } else {
+                drop_review_photo_files('r.product_id = ' . (int)$pid);
                 db()->prepare("DELETE FROM products WHERE id = ?")->execute([$pid]);   // photos, reviews, alerts cascade
                 $removed++;
             }
@@ -89,6 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         db()->exec("DELETE FROM activity_log WHERE ref_type = 'order'");
         db()->exec("DELETE FROM orders");                       // items, payments, shipments, tracking, refunds cascade
         db()->exec("UPDATE coupons SET used_count = 0");
+        drop_review_photo_files('1');                      // their photo files too
         db()->exec("DELETE FROM product_reviews");              // reviews can only come from (test) orders so far
         $msg = count($orders) . ' test order' . (count($orders) === 1 ? '' : 's') . ' deleted, their stock put back, promo-code counts and test reviews reset.';
         log_activity('launch', 'store', null, $msg, 'admin');
@@ -177,7 +179,7 @@ $sections = [
         $C(get_setting('shiprocket_webhook_token', '') !== '' || !sr_configured() ? 'ok' : 'warn', 'Courier webhook protected', 'Courier updates are accepted only with the secret token.', '', 'admin/settings/shipping-settings.php', 'Shipping settings'),
     ],
     'Payments & email' => [
-        $C(mail_ready() ? 'ok' : 'bad', 'Emails are actually sent', mail_ready() ? 'Order, account and refund emails go out through Gmail.' : 'Emails are only written to a log file — customers get no order confirmations, password resets or refund mails.', mail_ready() ? '' : 'Fill in config/mail-config.php with a Gmail address and a 16-character App Password (steps are written inside that file).'),
+        $C(mail_ready() ? 'ok' : 'bad', 'Emails are actually sent', mail_ready() ? 'Order, account and refund emails go out through Gmail.' : 'Emails are only written to a log file — customers get no order confirmations, password resets or refund mails.', mail_ready() ? '' : 'Add a Gmail address and its 16-letter App Password in Settings → Email, then send yourself a test email.', 'admin/settings/email.php', 'Email settings'),
         $C(razorpay_ready() ? ($isLiveKey ? 'ok' : 'warn') : 'warn', 'Online payments (Razorpay)',
             razorpay_ready() ? ($isLiveKey ? 'Live Razorpay keys are in place.' : 'TEST keys are in place — real customers can\'t pay yet.') : 'No Razorpay keys — the store takes Cash on Delivery only.',
             $isLiveKey ? '' : 'Activate your Razorpay account (needs the policy pages, business details and bank account), then put the rzp_live_ keys in config/razorpay-config.php.', 'admin/settings/payment-settings.php', 'Payment settings'),

@@ -8,7 +8,7 @@
  *   $header_search  : bool — show prominent search bar under the header (phones)
  *   $active_nav     : home | shop | wishlist | cart | account | orders
  *
- * Phones: one compact row (menu/back · logo · search) + the bottom tab bar.
+ * Phones: one compact row (back · logo) + the bottom tab bar; no search icon (owner's choice: the homepage and the Search page have their own search bar).
  * Desktop: utility bar · search | centred logo | icons · navigation row with a "Shop" mega menu.
  */
 if (!defined('ROOT_PATH')) { require_once __DIR__ . '/../config/config.php'; }
@@ -19,8 +19,6 @@ $header_note    = $header_note ?? '';
 $header_search  = $header_search ?? false;
 $active_nav     = $active_nav ?? '';
 $is_maroon      = $header_variant === 'maroon';
-// The phone header search icon is left out where the page shows its own search bar (homepage, Search page) — no double search.
-$header_search_icon = $header_search_icon ?? (!$header_search && strpos((string)($_SERVER['SCRIPT_NAME'] ?? ''), '/search/') === false);
 
 // Mega-menu data (tolerant of an empty catalogue)
 $mm_cats = $mm_fabrics = $mm_occasions = [];
@@ -100,9 +98,6 @@ $lotus = lx_lotus();
                     <?= e($header_note) ?>
                 </span>
             <?php else: ?>
-                <?php if ($header_search_icon): // phones: hidden where the page already has its own search bar ?>
-                    <a class="icon-btn search-btn" href="<?= url('search/') ?>" aria-label="Search"><?= $ico['search'] ?></a>
-                <?php endif; ?>
                 <?php if (!$is_maroon): ?>
                     <a class="icon-btn" href="<?= url('wishlist/') ?>" aria-label="Wishlist"><?= $ico['heart'] ?><span class="badge-count wishlist-count">0</span></a>
                     <a class="icon-btn" href="<?= url('cart/') ?>" aria-label="Cart"><?= $ico['bag'] ?><span class="badge-count cart-count">0</span></a>

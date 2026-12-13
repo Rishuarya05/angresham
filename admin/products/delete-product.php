@@ -11,6 +11,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf($_POST['csrf'] ?? '')) 
         $imgs = db()->prepare("SELECT image_url FROM product_images WHERE product_id = ?");
         $imgs->execute([$id]);
         foreach ($imgs->fetchAll(PDO::FETCH_COLUMN) as $u) { delete_product_photo($u); }
+        drop_review_photo_files('r.product_id = ' . $id);   // customers' review photos (rows cascade)
         db()->prepare("DELETE FROM products WHERE id = ?")->execute([$id]);
     }
 }
