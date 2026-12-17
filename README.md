@@ -30,7 +30,7 @@ A premium, mobile-first saree boutique built with **plain PHP + MySQL + vanilla 
 ## 3. Admin Panel
 
 - URL: **/admin/** → **/admin/login.php**
-- Demo login: `admin@angresham.com` / `admin123` (change after first login)
+- No admin account ships with the database. Open `/admin/` on a new install: it leads to the one-time setup page where you choose the admin email + password (on a live server it first asks for the code written to `logs/admin-setup-code.log`, which only someone with access to the hosting files can read).
 
 ## 4. Payments — Razorpay
 
@@ -89,19 +89,24 @@ clear logs and **download a database backup**. Open it on your computer now and 
    and the free SSL certificate switched on (AutoSSL / Let's Encrypt).
 2. **Database** — in the hosting panel create a database + user with a long random password.
    Import a backup from the Launch checklist (or `database/angresham.sql` for an empty store).
+   **Never import `database/angresham.sql` into a store that has data — it deletes every table first.**
+   After uploading newer files, open the admin panel and press **Update database** when it asks (Launch checklist).
 3. **Upload the files** — everything in this folder **except** `.claude/`, `.vscode/` and `docs/`.
    Make sure `logs/` and `assets/uploads/` are writable.
 4. **Secrets go in `*.local.php` files** (server only — `.gitignore` keeps them out of git, `.htaccess` keeps them off the web). Each one only needs the values you change:
    - `config/db.local.php` — `<?php $DB_NAME = '…'; $DB_USER = '…'; $DB_PASS = '…';` (hosting database).
-   - `config/mail-config.local.php` — `<?php return ['username' => '…@gmail.com', 'password' => '…', 'from_email' => '…@gmail.com'];` (16-character App Password, steps in `config/mail-config.php`).
+   - Email: easiest in **Admin → Settings → Email** (Gmail + 16-letter App Password, checked with Gmail before saving, plus a test email). `config/mail-config.local.php` also works.
    - `config/razorpay-config.local.php` — `<?php return ['key_id' => 'rzp_live_…', 'key_secret' => '…', 'webhook_secret' => '…'];`
    - `config/shiprocket-config.local.php` — optional; manual shipping works without it.
    Never put real keys in the main `config/*.php` files — the repository is public.
-5. **Admin → Settings** — change the admin password; fill in Website → *Business & legal details*
-   (registered name, address, phone, grievance officer, city), support email, WhatsApp and GSTIN.
+5. **Admin → Settings** — fill in Website → *Business & legal details* (registered name, address, phone,
+   grievance officer, city), support email, WhatsApp, the **website address** (fills itself in when you first open
+   the admin panel on the real domain) and, if GST-registered, GSTIN + usual HSN code + GST rate (ask your CA).
 6. **Webhooks**
-   - Razorpay → `https://your-domain/payment/razorpay-webhook.php` (payment.captured, payment.failed, refund.processed).
-   - Shiprocket → `https://your-domain/shipment/shiprocket-webhook.php` with the `x-api-key` shown in Settings → Shipping.
+   - Razorpay → `https://your-domain/payment/razorpay-webhook.php` (payment.authorized, payment.captured, payment.failed, order.paid, refund.processed),
+     and Razorpay → Settings → Payment capture → **Automatic**.
+   - Shiprocket → `https://your-domain/shipment/courier-update.php` with the `x-api-key` shown in Settings → Shipping
+     (Shiprocket refuses addresses that contain its own name).
 7. **Scheduler** — add a cron job every 15 minutes: `php /path/to/site/cron/run.php`
    (or an online cron service calling the keyed URL shown in Admin → Automation).
 8. **Clean up & test** — remove demo sarees, delete test orders, clear logs; then place one real COD order

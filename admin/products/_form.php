@@ -56,6 +56,10 @@ $opt = fn($a, $b) => (string)$a === (string)$b ? ' selected' : '';
                     <div class="form-field"><label>MRP (₹)</label><input type="number" name="mrp" id="pfMrp" min="0" step="0.01" value="<?= e($v['mrp']) ?>" placeholder="Leave empty if no discount"></div>
                     <div class="form-field"><label>Stock</label><input type="number" name="stock_quantity" min="0" value="<?= e($v['stock_quantity'] === '' ? '1' : $v['stock_quantity']) ?>"><small class="hint">At 0 the saree shows "Sold out" with a Notify-me button.</small></div>
                     <div class="form-field"><label>SKU</label><input name="sku" maxlength="100" value="<?= e($v['sku']) ?>" placeholder="AR-BAN-001"></div>
+                    <?php if (db_has_column('products', 'hsn_code')): ?>
+                        <div class="form-field"><label>HSN code</label><input name="hsn_code" maxlength="8" inputmode="numeric" value="<?= e($v['hsn_code']) ?>" placeholder="<?= e(gst_default_hsn() ?: 'For GST invoices') ?>"><small class="hint">Empty = the store's usual code (Settings → Website).</small></div>
+                        <div class="form-field"><label>GST rate (%)</label><input name="gst_rate" maxlength="5" inputmode="decimal" value="<?= e($v['gst_rate'] === '' ? '' : rtrim(rtrim((string)$v['gst_rate'], '0'), '.')) ?>" placeholder="<?= e(gst_default_rate() !== null ? (string)gst_default_rate() : 'For GST invoices') ?>"><small class="hint">Included in the price. Empty = the usual rate.</small></div>
+                    <?php endif; ?>
                 </div>
                 <p class="pf-discount" id="pfDiscount" hidden></p>
             </section>

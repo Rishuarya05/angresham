@@ -7,7 +7,7 @@ require_admin();
 $errors = []; $flash = '';
 $editId = (int)($_GET['edit'] ?? 0);
 $form   = ['code' => '', 'title' => '', 'description' => '', 'discount_type' => 'percentage', 'discount_value' => '',
-           'min_order_amount' => '0', 'max_discount_amount' => '', 'usage_limit' => '', 'starts_at' => '', 'ends_at' => '', 'status' => 'active'];
+           'min_order_amount' => '0', 'max_discount_amount' => '', 'usage_limit' => '', 'per_user_limit' => '', 'first_order_only' => '', 'starts_at' => '', 'ends_at' => '', 'status' => 'active'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!verify_csrf($_POST['csrf'] ?? '')) {
@@ -63,9 +63,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $vals[] = $id;
                     db()->prepare("UPDATE coupons SET code=?, title=?, description=?, discount_type=?, discount_value=?, min_order_amount=?,
                                    max_discount_amount=?, usage_limit=?, starts_at=?, ends_at=?, status=? WHERE id=?")->execute($vals);
+                    $cid = $id;
                 } else {
                     db()->prepare("INSERT INTO coupons (code, title, description, discount_type, discount_value, min_order_amount,
                                    max_discount_amount, usage_limit, starts_at, ends_at, status) VALUES (?,?,?,?,?,?,?,?,?,?,?)")->execute($vals);
+                    $cid = (int)db()->lastInsertId();
+                }
+                if (db_has_column('coupons', 'per_user_limit')) {
+                    db()->prepare("UPDATE coupons SET per_user_limit = ?, first_order_only = ? WHERE id = ?")
+                        ->execute([$form['per_user_limit'] !== '' ? max(1, (int)$form['per_user_limit']) : null, $form['first_order_only'] !== '' ? 1 : 0, $cid]);
                 }
                 redirect('admin/coupons/index.php?saved=1');
             }
@@ -78,6 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($row = $s->fetch()) {
         foreach ($form as $k => $_) { $form[$k] = (string)($row[$k] ?? ''); }
         foreach (['starts_at', 'ends_at'] as $k) { $form[$k] = $form[$k] ? date('Y-m-d\TH:i', strtotime($form[$k])) : ''; }
+        if ($form['first_order_only'] === '0') { $form['first_order_only'] = ''; }
         if ($form['max_discount_amount'] !== '' && (float)$form['max_discount_amount'] == 0) { $form['max_discount_amount'] = ''; }
     } else { $editId = 0; }
 }
@@ -126,7 +133,11 @@ function coupon_state(array $c): array {
             <div class="form-field"><label>Discount value <span class="req">*</span></label><input type="number" step="0.01" min="0" name="discount_value" value="<?= e($form['discount_value']) ?>" required></div>
             <div class="form-field"><label>Minimum order (₹)</label><input type="number" step="0.01" min="0" name="min_order_amount" value="<?= e($form['min_order_amount']) ?>"></div>
             <div class="form-field"><label>Max discount (₹, optional)</label><input type="number" step="0.01" min="0" name="max_discount_amount" value="<?= e($form['max_discount_amount']) ?>" placeholder="No cap"></div>
-            <div class="form-field"><label>Usage limit (optional)</label><input type="number" min="1" name="usage_limit" value="<?= e($form['usage_limit']) ?>" placeholder="Unlimited"></div>
+            <div class="form-field"><label>Usage limit (optional)</label><input type="number" min="1" name="usage_limit" value="<?= e($form['usage_limit']) ?>" placeholder="Unlimited"><small class="hint">For all customers together.</small></div>
+            <?php if (db_has_column('coupons', 'per_user_limit')): ?>
+                <div class="form-field"><label>Uses per customer (optional)</label><input type="number" min="1" name="per_user_limit" value="<?= e($form['per_user_limit']) ?>" placeholder="Unlimited"><small class="hint">Counted by account, phone and email.</small></div>
+                <div class="form-field"><label>Who can use it</label><label class="form-check"><input type="checkbox" name="first_order_only" value="1"<?= $form['first_order_only'] !== '' ? ' checked' : '' ?>> Only on a customer's first order</label></div>
+            <?php endif; ?>
             <div class="form-field"><label>Status</label>
                 <select name="status">
                     <option value="active" <?= $form['status'] === 'active' ? 'selected' : '' ?>>Active</option>
@@ -152,7 +163,7 @@ function coupon_state(array $c): array {
                 <td><?= $c['discount_type'] === 'percentage' ? rtrim(rtrim(number_format((float)$c['discount_value'], 2), '0'), '.') . '% off' : money($c['discount_value']) . ' off' ?>
                     <?php if ((float)$c['max_discount_amount'] > 0): ?><br><small>up to <?= money($c['max_discount_amount']) ?></small><?php endif; ?></td>
                 <td><?= (float)$c['min_order_amount'] > 0 ? money($c['min_order_amount']) : '—' ?></td>
-                <td><?= (int)$c['used_count'] ?><?= $c['usage_limit'] !== null ? ' / ' . (int)$c['usage_limit'] : '' ?></td>
+                <td><?= (int)$c['used_count'] ?><?= $c['usage_limit'] !== null ? ' / ' . (int)$c['usage_limit'] : '' ?><?php $lim = array_filter([!empty($c['first_order_only']) ? 'first order only' : '', !empty($c['per_user_limit']) ? (int)$c['per_user_limit'] . ' per customer' : '']); if ($lim): ?><br><small><?= e(implode(' · ', $lim)) ?></small><?php endif; ?></td>
                 <td><small><?= $c['starts_at'] ? e(date('d M Y', strtotime($c['starts_at']))) : 'Now' ?> → <?= $c['ends_at'] ? e(date('d M Y', strtotime($c['ends_at']))) : 'No end' ?></small></td>
                 <td><span class="badge <?= $stClass ?>"><?= e($stLabel) ?></span></td>
                 <td>

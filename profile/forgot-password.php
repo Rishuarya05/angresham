@@ -18,6 +18,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Your session expired. Please try again.';
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $error = 'Please enter the email you use for AngResham.';
+    } elseif ($wait = max(rate_limit_hit('forgot-ip', client_ip(), 10, 3600), rate_limit_hit('forgot-email', $email, 5, 3600))) {
+        $error = 'You\'ve asked for several links already. Please wait ' . wait_text($wait) . ' and check your Spam folder meanwhile.';
     } else {
         $u = user_by_email($email);
         if ($u && $u['status'] === 'active' && !token_recently_sent((int)$u['id'], 'reset_password', 60)) {

@@ -22,6 +22,7 @@ if ($agMode === 'auto') {
 }
 define('APP_ENV', $agMode === 'production' ? 'production' : 'development');
 define('APP_DEBUG', APP_ENV === 'development');
+define('APP_SITE_URL', (string)($agEnv['site_url'] ?? ''));   // fixed address for absolute links (see includes/security.php)
 define('APP_HTTPS', (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
     || ($_SERVER['SERVER_PORT'] ?? '') === '443'
     || strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
@@ -42,7 +43,13 @@ if (PHP_SAPI !== 'cli') {
     if (!headers_sent()) {
         header('X-Content-Type-Options: nosniff');
         header('X-Frame-Options: SAMEORIGIN');
-        header("Content-Security-Policy: frame-ancestors 'self'");
+        // What pages may load: our own files, Google Fonts and Razorpay. Adding another outside service
+        // (analytics, chat widget…) means adding its address here, otherwise the browser blocks it.
+        header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://*.razorpay.com; "
+            . "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.razorpay.com; font-src 'self' data: https://fonts.gstatic.com https://*.razorpay.com; "
+            . "img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' blob: https://*.razorpay.com; "
+            . "frame-src 'self' https://*.razorpay.com; worker-src 'self' blob:; manifest-src 'self'; "
+            . "object-src 'none'; base-uri 'self'; form-action 'self' https://*.razorpay.com; frame-ancestors 'self'");
         header('Referrer-Policy: strict-origin-when-cross-origin');
         header('Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()');
         if (APP_ENV === 'production' && APP_HTTPS) { header('Strict-Transport-Security: max-age=31536000'); }
@@ -100,6 +107,8 @@ define('CURRENCY', '₹');
 // ---- Core includes ----
 require_once __DIR__ . '/db.php';
 require_once ROOT_PATH . '/includes/functions.php';
+require_once ROOT_PATH . '/includes/security.php';     // fixed site address, rate limits
+require_once ROOT_PATH . '/includes/gst.php';          // invoice numbers + GST split
 require_once ROOT_PATH . '/includes/mailer.php';
 require_once ROOT_PATH . '/includes/account.php';
 require_once ROOT_PATH . '/includes/reviews.php';

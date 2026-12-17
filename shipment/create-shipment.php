@@ -22,7 +22,7 @@ $gw->execute([$orderId]);
 if (in_array($order['order_status'], ['cancelled', 'refunded', 'refund_requested', 'returned'], true)) {
     json_out(['success' => false, 'message' => 'This order was cancelled or refunded — nothing to ship.'], 409);
 }
-if ($gw->fetchColumn() !== 'cod' && $order['payment_status'] !== 'paid') {
+if ($gw->fetchColumn() !== 'cod' && !order_paid($order)) {
     json_out(['success' => false, 'message' => 'This online order hasn\'t been paid yet — wait for the payment before shipping.'], 409);
 }
 

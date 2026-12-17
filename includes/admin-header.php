@@ -15,6 +15,7 @@ require_once ROOT_PATH . '/includes/admin-ui.php';
 require_admin();
 
 $admin = current_admin();
+remember_site_origin();   // live site: fixes the address used in emails and Google links (once)
 $admin_title  = $admin_title ?? 'Dashboard';
 $admin_active = $admin_active ?? '';
 $adminName    = $admin['full_name'] ?? 'Admin';
@@ -35,6 +36,8 @@ $navCounts      = ['enquiries' => $newEnquiries, 'reviews' => $pendingReviews, '
 $attentionTotal = $newEnquiries + $pendingReviews + $openReturns + $toShip;
 
 // Launch checklist shown on the dashboard and settings until real credentials are in place
+$dbPending = [];
+try { require_once ROOT_PATH . '/includes/migrations.php'; $dbPending = db_pending_migrations(); } catch (Throwable $e) {}
 $setupTodo = [];
 if (in_array($admin_active, ['dashboard', 'settings'], true)) {
     if (!razorpay_ready())      { $setupTodo[] = 'Add live Razorpay keys in <code>config/razorpay-config.php</code> — until then customers cannot place orders (the store is prepaid only — no Cash on Delivery).'; }
@@ -126,7 +129,7 @@ $cmdAction('bell', 'Set up store emails (Gmail) / send a test email', 'Settings 
 $cmdAction('lock', 'Change admin password', 'Settings → My account', 'admin/settings/account.php', 'login email security');
 $cmdAction('user', 'Sign in from the store login page', 'Settings → My account', 'admin/settings/account.php', 'admin login website profile customer page switch');
 $cmdAction('store', 'View the store', 'Opens in a new tab', url(''), 'website shop', true);
-$cmdAction('logout', 'Log out', '', 'admin/logout.php', 'sign out');
+$cmdAction('logout', 'Log out', '', logout_path('admin/logout.php'), 'sign out');
 $cmdHelp = function (string $q, string $a, string $path, string $kw = '') use (&$cmdItems) {
     $cmdItems[] = ['group' => 'How do I…', 'icon' => 'sparkle', 'title' => $q, 'sub' => $a, 'url' => url($path), 'kw' => $kw];
 };
@@ -229,7 +232,7 @@ $pageIcon = $admin_active === 'add' ? 'add' : ($admin_active ?: 'dashboard');
                     <a href="<?= url('admin/settings/account.php') ?>"><?= aico('user', 16) ?> My account</a>
                     <a href="<?= url('admin/settings/website-settings.php') ?>"><?= aico('settings', 16) ?> Settings</a>
                     <a href="<?= url('') ?>" target="_blank" rel="noopener"><?= aico('store', 16) ?> View store</a>
-                    <a class="tu-out" href="<?= url('admin/logout.php') ?>"><?= aico('logout', 16) ?> Log out</a>
+                    <a class="tu-out" href="<?= url(logout_path('admin/logout.php')) ?>"><?= aico('logout', 16) ?> Log out</a>
                 </div>
             </details>
         </div>
@@ -266,6 +269,13 @@ $pageIcon = $admin_active === 'add' ? 'add' : ($admin_active ?: 'dashboard');
     <?php endif; ?>
     <?php if ($adminFlash): ?>
         <div class="alert <?= e($adminFlash[0]) ?> flash" role="status"><?= aico($adminFlash[0] === 'ok' ? 'check' : 'alert', 18) ?><span><?= e($adminFlash[1]) ?></span><button type="button" class="alert-x" aria-label="Dismiss" onclick="this.parentNode.remove()">&times;</button></div>
+    <?php endif; ?>
+    <?php if ($dbPending): ?>
+        <form method="post" action="<?= url('admin/settings/launch.php') ?>" class="alert warn db-update">
+            <?= csrf_field() ?><input type="hidden" name="do" value="migrate">
+            <?= aico('alert', 18) ?><span><b>Your database needs a small update</b> to match the new files (<?= count($dbPending) ?> step<?= count($dbPending) === 1 ? '' : 's' ?>). Nothing is deleted. Download a backup first if you like (Launch checklist).</span>
+            <button class="btn btn-primary btn-sm">Update database</button>
+        </form>
     <?php endif; ?>
     <?php if ($setupTodo): ?>
         <div class="setup-todo" role="note">

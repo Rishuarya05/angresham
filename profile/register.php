@@ -32,6 +32,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($phone !== '' && strlen($phone) !== 10) { $errors[] = 'Mobile number should be 10 digits (or leave it empty).'; }
     if ($p = password_problem($password)) { $errors[] = $p; }
     if ($password !== $confirm) { $errors[] = 'The two passwords don\'t match.'; }
+    if (trim((string)($_POST['website'] ?? '')) !== '') { $errors[] = 'We couldn\'t create your account right now. Please try again.'; }   // bot trap (hidden field)
+    if (!$errors && ($wait = rate_limit_hit('register', client_ip(), 10, 3600))) { $errors[] = 'Too many new accounts from this connection. Please try again in ' . wait_text($wait) . '.'; }
 
     $existing = !$errors ? user_by_email($email) : null;
     if ($existing && !empty($existing['password_hash'])) {
@@ -138,6 +140,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php endif; ?>
                 <?php endforeach; ?>
                 <form class="auth-form" method="post" novalidate>
+                    <div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
                     <?= csrf_field() ?>
                     <input type="hidden" name="next" value="<?= e($next) ?>">
                     <div class="field">

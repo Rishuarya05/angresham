@@ -39,7 +39,7 @@ while (($row = fgetcsv($fh)) !== false) {
     $o = $findOrder->fetch();
     if (!$o) { $skipped[] = ($num ?: "line $line") . ' not found'; continue; }
     if (in_array($o['order_status'], ORDER_FINAL_STATUSES, true)) { $skipped[] = $num . ' is closed'; continue; }
-    if ($o['gw'] !== 'cod' && $o['payment_status'] !== 'paid') { $skipped[] = $num . ' not paid'; continue; }
+    if ($o['gw'] !== 'cod' && !order_paid($o)) { $skipped[] = $num . ' not paid'; continue; }
     $status = strtolower(str_replace([' ', '-'], '_', $g('status'))) ?: 'in_transit';
     if (!in_array($status, $statuses, true)) { $skipped[] = "{$num}: unknown status"; continue; }
     $url = $g('tracking_url');

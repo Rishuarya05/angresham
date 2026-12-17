@@ -111,7 +111,30 @@ function home_occasion_tiles(array $cats): array {
         }
         if ($tiles) { return $tiles; }
     }
-    return home_occasion_default();
+    // Automatic: the built-in tiles whose category the store really has (matched by words, so
+    // "silk-sarees" also finds "Silk Saree"), topped up with the store's own categories — never a
+    // tile that opens an empty page.
+    $bySlug = [];
+    foreach ($cats as $c) { $bySlug[(string)$c['slug']] = $c; }
+    $tiles = []; $used = [];
+    foreach (home_occasion_default() as [$title, $line, $slug, $tone]) {
+        $real = resolve_category_slug($slug);
+        if ($real !== null && isset($bySlug[$real]) && !isset($used[$real])) {
+            $tiles[] = [$title, $line, $real, $tone];
+            $used[$real] = true;
+        }
+    }
+    $tones = ['maroon', 'gold', 'plum', 'rose', 'sage'];
+    $rest  = array_filter($cats, fn($c) => !isset($used[(string)$c['slug']]));
+    usort($rest, fn($a, $b) => ((int)($b['product_count'] ?? 0) > 0) <=> ((int)($a['product_count'] ?? 0) > 0));   // ones with sarees first (stable)
+    foreach ($rest as $c) {
+        if (count($tiles) >= 5) { break; }
+        $desc = trim((string)($c['description'] ?? ''));
+        $n    = (int)($c['product_count'] ?? 0);
+        $line = $desc !== '' ? mb_strimwidth($desc, 0, 60, '…') : ($n > 0 ? $n . ' saree' . ($n === 1 ? '' : 's') : 'Explore the collection');
+        $tiles[] = [$c['name'], $line, $c['slug'], $tones[count($tiles) % count($tones)]];
+    }
+    return $tiles ?: home_occasion_default();
 }
 
 /* ---- Shop the video (short saree videos with a Shop button; Admin → Homepage sections → Videos) ---- */

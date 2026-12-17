@@ -33,6 +33,8 @@ if ($existing && $existing['status'] === 'subscribed') {
     $reply(true, 'You\'re already in the AngResham Circle — thank you!');
 }
 
+if ($wait = rate_limit_hit('newsletter', client_ip(), 10, 3600)) { $reply(false, 'Too many sign-ups from this connection. Please try again in ' . wait_text($wait) . '.', 429); }
+
 $token = $existing['unsubscribe_token'] ?? bin2hex(random_bytes(16));
 if ($existing) {
     db()->prepare("UPDATE newsletter_subscribers SET status = 'subscribed', unsubscribed_at = NULL WHERE id = ?")->execute([$existing['id']]);

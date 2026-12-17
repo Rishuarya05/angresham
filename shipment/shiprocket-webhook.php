@@ -6,11 +6,12 @@ require_once ROOT_PATH . '/includes/shiprocket.php';
 $raw   = file_get_contents('php://input');
 $event = json_decode($raw, true);
 
-// Optional token verification (Shiprocket sends x-api-key you configure)
+// Shiprocket doesn't accept webhook addresses containing its own name, so give it shipment/courier-update.php
+// (which runs this file).
 // Required: courier updates move orders (shipped / delivered / returned), so only Shiprocket — which
 // sends the secret token shown in Admin → Settings → Shipping as "x-api-key" — may call this.
 $expected = (string)get_setting('shiprocket_webhook_token', '');
-$got      = (string)($_SERVER['HTTP_X_API_KEY'] ?? ($_GET['token'] ?? ''));
+$got      = (string)($_SERVER['HTTP_X_API_KEY'] ?? '');       // header only: a token in the address would end up in server logs
 if ($expected === '' || !hash_equals($expected, $got)) { http_response_code(401); echo 'unauthorized'; exit; }
 
 if (!is_array($event)) { http_response_code(400); echo 'bad payload'; exit; }

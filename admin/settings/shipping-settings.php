@@ -69,7 +69,7 @@ require ROOT_PATH . '/admin/settings/_nav.php';
     </div>
     <div style="margin-top:16px;">
         <p class="hint" style="margin-bottom:6px;"><b>Tracking webhook</b> — in Shiprocket → Settings → API → Webhooks, paste this URL and put the token in the <b>x-api-key</b> field. Without it, courier updates are refused.</p>
-        <code class="code-block"><?= e(abs_url('shipment/shiprocket-webhook.php')) ?></code>
+        <code class="code-block"><?= e(abs_url('shipment/courier-update.php')) ?></code>
         <code class="code-block">x-api-key: <?= e($whToken) ?></code>
     </div>
 </div>

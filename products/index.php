@@ -2,6 +2,21 @@
 /** AngResham — Product Listing ("All Sarees") with filters + sort */
 require_once __DIR__ . '/../config/config.php';
 
+// A link to a category the store doesn't have (an old / demo link like ?category=wedding-sarees, a renamed
+// or hidden category) used to open "All Sarees" with nothing in it. Send it to the matching live category,
+// else a search for its words, else All Sarees — other filters (price, sort…) are kept.
+$askedCat = trim((string)($_GET['category'] ?? ''));
+if ($askedCat !== '' && !isset(active_categories()[$askedCat])) {
+    $real = resolve_category_slug($askedCat);
+    if ($real !== null) {
+        redirect('products/?' . http_build_query(array_merge($_GET, ['category' => $real])));
+    }
+    $rest = $_GET; unset($rest['category'], $rest['page']);
+    $dest = shop_path($askedCat);
+    if ($dest === 'products/' && $rest) { $dest .= '?' . http_build_query($rest); }
+    redirect($dest);
+}
+
 [$tail, $params] = build_products_filter($_GET);
 $total    = count_products($tail, $params);
 $products = fetch_products($tail, $params, PRODUCTS_PER_PAGE);

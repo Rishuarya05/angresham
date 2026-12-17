@@ -10,7 +10,7 @@ const PRODUCT_STATUSES = ['active' => 'Live on store', 'draft' => 'Draft (hidden
 /** Field values from POST, falling back to $base (the product row when editing). */
 function product_form_values(array $base = []): array {
     $keys = ['name','category_id','sku','short_description','description','fabric','color','blouse_color','saree_length',
-             'occasion','care_instructions','mrp','selling_price','stock_quantity','status'];
+             'occasion','care_instructions','mrp','selling_price','stock_quantity','status','hsn_code','gst_rate'];
     $v = [];
     foreach ($keys as $k) { $v[$k] = (string)($_POST[$k] ?? ($base[$k] ?? '')); }
     $v['blouse_piece_available'] = $_SERVER['REQUEST_METHOD'] === 'POST' ? isset($_POST['blouse_piece_available']) : (int)($base['blouse_piece_available'] ?? 1) === 1;
@@ -48,6 +48,10 @@ function product_save_from_post(int $id = 0): array {
         $d->execute([$sku, $id]);
         if ($d->fetchColumn()) { $errors[] = "Another product already uses SKU {$sku}."; }
     }
+    $hsn  = preg_replace('/\D/', '', $v['hsn_code']);
+    $rate = trim($v['gst_rate']);
+    if ($hsn !== '' && (strlen($hsn) < 4 || strlen($hsn) > 8)) { $errors[] = 'An HSN code has 4 to 8 digits (leave it empty to use the store\'s usual code).'; }
+    if ($rate !== '' && (!is_numeric($rate) || (float)$rate < 0 || (float)$rate > 40)) { $errors[] = 'The GST rate must be a percentage between 0 and 40 (or empty).'; }
     if ($errors) { return [$errors, $id, $notes]; }
 
     $status = array_key_exists($v['status'], PRODUCT_STATUSES) ? $v['status'] : 'active';
@@ -86,6 +90,10 @@ function product_save_from_post(int $id = 0): array {
              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
         )->execute($vals);
         $id = (int)db()->lastInsertId();
+    }
+
+    if (isset($_POST['hsn_code']) && db_has_column('products', 'hsn_code')) {
+        db()->prepare("UPDATE products SET hsn_code = ?, gst_rate = ? WHERE id = ?")->execute([$hsn ?: null, $rate === '' ? null : (float)$rate, $id]);
     }
 
     // Photos

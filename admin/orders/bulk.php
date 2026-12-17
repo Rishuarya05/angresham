@@ -35,7 +35,7 @@ foreach ($ids as $id) {
         $o = db()->prepare("SELECT o.order_number, o.order_status, o.payment_status, (SELECT payment_gateway FROM payments p WHERE p.order_id = o.id ORDER BY p.id DESC LIMIT 1) gw FROM orders o WHERE o.id = ?");
         $o->execute([$id]); $row = $o->fetch();
         if (!$row || in_array($row['order_status'], ORDER_FINAL_STATUSES, true)) { $skipped[] = ($row['order_number'] ?? "#$id") . ' is closed'; continue; }
-        if ($row['gw'] !== 'cod' && $row['payment_status'] !== 'paid') { $skipped[] = $row['order_number'] . ' not paid'; continue; }
+        if ($row['gw'] !== 'cod' && !order_paid($row)) { $skipped[] = $row['order_number'] . ' not paid'; continue; }
         try {
             if (create_shipment_for_order($id)) {
                 db()->prepare("UPDATE orders SET order_status = IF(order_status IN ('confirmed'),'processing',order_status) WHERE id = ?")->execute([$id]);
@@ -49,7 +49,7 @@ foreach ($ids as $id) {
         $o = db()->prepare("SELECT o.order_number, o.payment_status, (SELECT payment_gateway FROM payments p WHERE p.order_id = o.id ORDER BY p.id DESC LIMIT 1) gw, o.order_status FROM orders o WHERE o.id = ?");
         $o->execute([$id]); $row = $o->fetch();
         if (in_array($row['order_status'], ORDER_FINAL_STATUSES, true)) { $skipped[] = $row['order_number'] . ' is closed'; continue; }
-        if ($row['gw'] !== 'cod' && $row['payment_status'] !== 'paid') { $skipped[] = $row['order_number'] . ' not paid'; continue; }
+        if ($row['gw'] !== 'cod' && !order_paid($row)) { $skipped[] = $row['order_number'] . ' not paid'; continue; }
         apply_shipment_status($shipment, $action === 'shipped' ? 'in_transit' : 'delivered', null, 'Updated by the store', 'admin');
         $ok++;
         continue;

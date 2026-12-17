@@ -1,5 +1,5 @@
 <?php
-/** AngResham — Printable tax invoice (customer who owns the order, or an admin). Save as PDF from the print dialog. */
+/** AngResham — Printable invoice: a GST "Tax Invoice" when GSTIN, HSN codes and rates are set, else a plain "Invoice" (see includes/gst.php) (customer who owns the order, or an admin). Save as PDF from the print dialog. */
 require_once __DIR__ . '/../config/config.php';
 
 $num  = strtoupper(trim((string)($_GET['order'] ?? '')));
@@ -34,14 +34,22 @@ if (!invoice_available($order)) {
     exit;
 }
 
-$items = db()->prepare("SELECT * FROM order_items WHERE order_id = ?");
+$invoiceNo = ensure_invoice_number((int)$order['id']);          // orders from before the series existed get theirs now
+if ($invoiceNo !== '' && empty($order['invoice_date'])) {
+    $d = db()->prepare("SELECT invoice_date FROM orders WHERE id = ?");
+    $d->execute([$order['id']]);
+    $order['invoice_date'] = $d->fetchColumn();
+}
+$items = db()->prepare("SELECT * FROM order_items WHERE order_id = ? ORDER BY id");
 $items->execute([$order['id']]);
 $items = $items->fetchAll();
-$pay = db()->prepare("SELECT payment_gateway, status, razorpay_payment_id FROM payments WHERE order_id = ? ORDER BY id DESC LIMIT 1");
-$pay->execute([$order['id']]);
-$payment = $pay->fetch() ?: [];
+$payment = order_main_payment((int)$order['id']) ?: [];
+$gst     = order_gst($order, $items);
+$tax     = $gst['tax_invoice'];
+$m       = $tax ? fn($v) => CURRENCY . ' ' . number_format((float)$v, 2) : 'money';     // a tax invoice shows paise
 
-$seller   = get_setting('site_name', 'AngResham');
+$brand    = get_setting('site_name', 'AngResham');
+$seller   = trim((string)get_setting('legal_business_name', '')) ?: $brand;
 $sellerAd = trim((string)get_setting('business_address', ''));
 $gstin    = trim((string)get_setting('gstin', ''));
 $support  = get_setting('support_email', '');
@@ -109,9 +117,9 @@ $isCod = ($payment['payment_gateway'] ?? '') === 'cod';
             <div class="tag">Weaving Elegance</div>
         </div>
         <div class="doc">
-            <h1>Tax Invoice</h1>
-            <p>Invoice no. INV-<?= e($order['order_number']) ?></p>
-            <p>Date <?= e(date('d M Y', strtotime($order['placed_at']))) ?></p>
+            <h1><?= $tax ? 'Tax Invoice' : 'Invoice' ?></h1>
+            <p>Invoice no. <?= e($invoiceNo !== '' ? $invoiceNo : 'INV-' . $order['order_number']) ?></p>
+            <p>Date <?= e(date('d M Y', strtotime(($order['invoice_date'] ?? '') ?: $order['placed_at']))) ?></p>
         </div>
     </div>
     <div class="gold"></div>
@@ -130,6 +138,7 @@ $isCod = ($payment['payment_gateway'] ?? '') === 'cod';
                 <?= e($order['address_line1']) ?><?= !empty($order['address_line2']) ? ', ' . e($order['address_line2']) : '' ?><br>
                 <?= e($order['city']) ?>, <?= e($order['state']) ?> — <?= e($order['pincode']) ?><br>
                 <span class="muted">Phone <?= e($order['ship_phone']) ?></span>
+                <?php if ($tax): ?><br>Place of supply: <?= e($order['state']) ?> (<?= e(gst_state_code((string)$order['state'])) ?>)<?php endif; ?>
             </div>
             <div>
                 <h3>Order</h3>
@@ -141,14 +150,15 @@ $isCod = ($payment['payment_gateway'] ?? '') === 'cod';
         </div>
 
         <table>
-            <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">MRP</th><th class="num">Price</th><th class="num">Amount</th></tr></thead>
+            <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">MRP</th><th class="num">Price</th><?php if ($tax): ?><th class="num">Taxable</th><th class="num">GST</th><?php endif; ?><th class="num">Amount</th></tr></thead>
             <tbody>
             <?php foreach ($items as $i): ?>
                 <tr>
-                    <td><?= e($i['product_name']) ?><?php if (!empty($i['product_sku'])): ?><br><span class="muted">SKU <?= e($i['product_sku']) ?></span><?php endif; ?></td>
+                    <td><?= e($i['product_name']) ?><?php if (!empty($i['product_sku'])): ?><br><span class="muted">SKU <?= e($i['product_sku']) ?></span><?php endif; ?><?php if ($tax): ?><br><span class="muted">HSN <?= e($i['hsn_code']) ?></span><?php endif; ?></td>
                     <td class="num"><?= (int)$i['quantity'] ?></td>
                     <td class="num muted"><?= money($i['mrp']) ?></td>
                     <td class="num"><?= money($i['selling_price']) ?></td>
+                    <?php if ($tax): $gl = $gst['lines'][(int)$i['id']]; ?><td class="num"><?= $m($gl['taxable']) ?></td><td class="num"><?= $m($gl['tax']) ?><br><span class="muted"><?= e(rtrim(rtrim(number_format($gl['rate'], 2), '0'), '.')) ?>%</span></td><?php endif; ?>
                     <td class="num"><?= money($i['total_price']) ?></td>
                 </tr>
             <?php endforeach; ?>
@@ -160,12 +170,18 @@ $isCod = ($payment['payment_gateway'] ?? '') === 'cod';
             <?php if ($productDiscount > 0): ?><div><span class="muted">Discount on MRP</span><span class="green">− <?= money($productDiscount) ?></span></div><?php endif; ?>
             <?php if ($couponDiscount > 0.009): ?><div><span class="muted">Promo<?= $order['coupon_code'] ? ' (' . e($order['coupon_code']) . ')' : '' ?></span><span class="green">− <?= money($couponDiscount) ?></span></div><?php endif; ?>
             <div><span class="muted">Shipping</span><span><?= (float)$order['shipping_charge'] > 0 ? money($order['shipping_charge']) : 'FREE' ?></span></div>
+            <?php if ($tax): ?>
+                <div><span class="muted">Taxable value</span><span><?= $m($gst['taxable']) ?></span></div>
+                <?php if ($gst['intra']): ?><div><span class="muted">CGST</span><span><?= $m($gst['cgst']) ?></span></div><div><span class="muted">SGST / UTGST</span><span><?= $m($gst['sgst']) ?></span></div>
+                <?php else: ?><div><span class="muted">IGST</span><span><?= $m($gst['igst']) ?></span></div><?php endif; ?>
+            <?php endif; ?>
             <div class="grand"><span><?= $isCod && $order['payment_status'] !== 'paid' ? 'Amount payable' : 'Total paid' ?></span><span><?= money($order['total_amount']) ?></span></div>
         </div>
 
         <div class="foot">
-            All prices are inclusive of applicable GST. This is a computer-generated invoice and does not require a signature.
-            Thank you for choosing <?= e($seller) ?> — grace in every drape.
+            <?php if ($tax): ?>GST is included in the prices; the taxable value and tax above cover the sarees after any promo discount, plus shipping. Tax is not payable under reverse charge.
+            <?php else: ?>Prices are inclusive of all taxes.<?php endif; ?> This is a computer-generated invoice and does not require a signature.
+            Thank you for choosing <?= e($brand) ?> — grace in every drape.
         </div>
     </div>
 </div>

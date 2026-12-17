@@ -52,6 +52,11 @@ function business_info(): array {
     ];
 }
 
+/** Where customers post their returns (Settings → Website); one line per row. */
+function return_address(): string {
+    return trim((string)get_setting('return_address', '')) ?: "AngResham\nAttn: Returns\nChampanagar, Ambedakar Nagar, Qasba Bhagalpur\nBihar 812004\nIndia";
+}
+
 /** Add ?v=<file time> to a local CSS/JS URL built with url() (page-specific files outside /assets). */
 function with_version(string $u): string {
     if (strpos($u, '?') !== false || !preg_match('/\.(css|js)$/', $u)) { return $u; }
@@ -66,6 +71,12 @@ function money($amount): string {
     return CURRENCY . ' ' . number_format((float)$amount, 0);
 }
 
+/** Like money(), but with paise when there are any (refunds, tax). */
+function money_exact($amount): string {
+    $a = round((float)$amount, 2);
+    return CURRENCY . ' ' . number_format($a, abs($a - round($a)) > 0.004 ? 2 : 0);
+}
+
 /** Get the shared PDO instance. */
 function db(): PDO {
     global $pdo;
@@ -74,10 +85,16 @@ function db(): PDO {
 
 /** Send a JSON response and stop. */
 function json_out($data, int $code = 200): void {
+    if ($code === 419) { $code = 403; }   // "session expired": 419 isn't a standard code and Apache turns it into a 500
     http_response_code($code);
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode($data);
     exit;
+}
+
+/** Path of a "Log out" link: 'admin/logout.php' or 'profile/logout.php' with this session's token. */
+function logout_path(string $page): string {
+    return $page . '?t=' . rawurlencode(csrf_token());
 }
 
 /** Redirect helper. */
@@ -198,8 +215,10 @@ function email_dns_has(string $domain): bool {
 
 /**
  * One-time admin setup: until someone completes admin/setup.php, the footer's "AngResham"
- * opens it (no password needed) so the owner can choose the admin email + password.
- * After that it is closed for good (setting `admin_setup_done` holds the time it was used).
+ * opens it on a local copy so the owner can choose the admin email + password. On a live server the page
+ * also asks for the one-time code it writes to logs/admin-setup-code.log, which only someone with access
+ * to the hosting files can read. After that it is closed for good (setting `admin_setup_done` holds the
+ * time it was used; changing the admin password in Settings → My account closes it too).
  */
 function admin_setup_open(): bool {
     return trim((string)get_setting('admin_setup_done', '')) === '';
@@ -271,8 +290,36 @@ function current_user(): ?array {
     return $user;
 }
 
+const ADMIN_IDLE_SECONDS = 3600;   // signed out after an hour without opening anything
+
+/**
+ * A signed-in admin whose account is still active, whose password hasn't been changed elsewhere since,
+ * and who has been around in the last hour. Anything else ends the admin session.
+ */
 function is_admin(): bool {
-    return !empty($_SESSION['admin_id']);
+    static $checked = null;
+    $id = (int)($_SESSION['admin_id'] ?? 0);
+    if ($id <= 0) { return false; }
+    if ($checked === $id) { return true; }
+    $s = db()->prepare("SELECT password_hash FROM admin_users WHERE id = ? AND status = 'active'");
+    $s->execute([$id]);
+    $hash = $s->fetchColumn();
+    $idle = time() - (int)($_SESSION['admin_seen'] ?? time()) > ADMIN_IDLE_SECONDS;
+    $mark = $hash === false ? '' : admin_session_mark((string)$hash);
+    if ($hash === false || $idle || !hash_equals($mark, (string)($_SESSION['admin_mark'] ?? $mark))) {
+        unset($_SESSION['admin_id'], $_SESSION['admin_seen'], $_SESSION['admin_mark']);
+        if ($idle) { $_SESSION['admin_idle'] = true; }
+        return false;
+    }
+    $_SESSION['admin_seen'] = time();
+    $_SESSION['admin_mark'] = $mark;
+    $checked = $id;
+    return true;
+}
+
+/** Changes whenever the password changes, so other signed-in browsers are signed out. */
+function admin_session_mark(string $passwordHash): string {
+    return substr(hash('sha256', 'ag|' . $passwordHash), 0, 24);
 }
 
 /* ---------------------------------------------------------------------------
@@ -396,6 +443,62 @@ function count_products(string $tail, array $params = []): int {
     $stmt  = db()->prepare("SELECT COUNT(*) FROM products p LEFT JOIN categories c ON c.id = p.category_id " . $where);
     $stmt->execute($params);
     return (int)$stmt->fetchColumn();
+}
+
+/** The store's live categories, slug => name (cached per request). */
+function active_categories(): array {
+    static $cats = null;
+    if ($cats === null) {
+        try {
+            $cats = db()->query("SELECT slug, name FROM categories WHERE status = 'active' ORDER BY sort_order, id")->fetchAll(PDO::FETCH_KEY_PAIR);
+        } catch (Throwable $e) {
+            $cats = [];
+        }
+    }
+    return $cats;
+}
+
+/**
+ * The live category an old / demo / typed slug means: the exact slug, or a category with the same
+ * words ("silk-sarees" ↔ "silk-saree", "party-wear" ↔ "Party"). Null when the store has none.
+ */
+function resolve_category_slug(string $slug): ?string {
+    $slug = strtolower(trim($slug));
+    if ($slug === '') { return null; }
+    $cats = active_categories();
+    if (isset($cats[$slug])) { return $slug; }
+    $key = static function (string $s): string {
+        $w = preg_split('/[^a-z0-9]+/', strtolower($s), -1, PREG_SPLIT_NO_EMPTY);
+        $w = array_filter($w, fn($x) => !in_array($x, ['saree', 'sarees', 'sari', 'saris', 'collection', 'wear', 'edit', 'the'], true));
+        $w = array_map(fn($x) => strlen($x) > 3 && str_ends_with($x, 's') && !str_ends_with($x, 'ss') ? substr($x, 0, -1) : $x, $w);
+        sort($w);
+        return implode(' ', array_unique($w));
+    };
+    $want = $key($slug);
+    if ($want === '') { return null; }
+    foreach ($cats as $s => $name) {
+        if ($key((string)$s) === $want || $key((string)$name) === $want) { return (string)$s; }
+    }
+    return null;
+}
+
+/**
+ * Site path for a collection link such as "Wedding" or "Banarasi" (header, footer, homepage):
+ * that category if the store has it, otherwise a search for $words if any saree matches,
+ * otherwise All Sarees — so these links never open an empty page.
+ */
+function shop_path(string $slug, string $words = ''): string {
+    static $memo = [];
+    $k = $slug . '|' . $words;
+    if (isset($memo[$k])) { return $memo[$k]; }
+    if (($real = resolve_category_slug($slug)) !== null) {
+        return $memo[$k] = 'products/?category=' . rawurlencode($real);
+    }
+    $words = trim($words !== '' ? $words : str_replace('-', ' ', $slug));
+    if ($words !== '' && search_products($words)) {
+        return $memo[$k] = 'search/?q=' . rawurlencode($words);
+    }
+    return $memo[$k] = 'products/';
 }
 
 function build_products_filter(array $g): array {
@@ -1351,6 +1454,17 @@ function order_holds_stock(int $orderId): bool {
     return $r['gw'] === 'cod' || in_array($r['payment_status'], ['paid', 'refunded', 'partial_refund'], true);
 }
 
+/** Money for this order has arrived online (some of it may have been given back since). */
+function order_paid(array $order): bool {
+    return in_array($order['payment_status'] ?? '', ['paid', 'partial_refund'], true);
+}
+
+/** What is still owed back if this paid order is called off now. */
+function order_refund_due(array $order): float {
+    $p = order_main_payment((int)$order['id']);
+    return $p && $p['status'] === 'captured' ? payment_refundable($p) : (float)$order['total_amount'];
+}
+
 /** Put an order's items back into stock (and email anyone waiting for them). */
 function restock_order(int $orderId): void {
     $its = db()->prepare("SELECT product_id, quantity FROM order_items WHERE order_id = ? AND product_id IS NOT NULL");
@@ -1404,6 +1518,51 @@ function mask_phone(?string $phone): string {
  * Coupons
  * ------------------------------------------------------------------------- */
 
+/** Everything that identifies the customer of an order: account, phone and email. */
+function order_customer_keys(int $orderId): array {
+    $s = db()->prepare("SELECT o.user_id, a.phone, u.phone AS uphone, u.email FROM orders o JOIN users u ON u.id = o.user_id LEFT JOIN addresses a ON a.id = o.address_id WHERE o.id = ?");
+    $s->execute([$orderId]);
+    $r = $s->fetch() ?: [];
+    return ['user_id' => (int)($r['user_id'] ?? 0), 'phone' => (string)(($r['phone'] ?? '') ?: ($r['uphone'] ?? '')), 'email' => (string)($r['email'] ?? '')];
+}
+
+/**
+ * Why this customer can't use this code (uses per customer, first order only, or the last use is being paid for
+ * by someone else right now) — null when they can. Past orders count by account, phone or email, so a guest
+ * checkout doesn't reset the limit. Orders that were cancelled don't count.
+ */
+function coupon_customer_problem(array $c, array $who, int $exceptOrder = 0): ?string {
+    $uid = (int)($who['user_id'] ?? 0);
+    $ph  = substr(preg_replace('/\D/', '', (string)($who['phone'] ?? '')), -10);
+    $em  = strtolower(trim((string)($who['email'] ?? '')));
+    $limit = (int)($c['per_user_limit'] ?? 0);
+    $first = !empty($c['first_order_only']);
+    if (($limit > 0 || $first) && ($uid || $ph !== '' || $em !== '')) {
+        $s = db()->prepare(
+            "SELECT COUNT(DISTINCT o.id) AS total, COUNT(DISTINCT IF(o.coupon_id = ?, o.id, NULL)) AS with_code
+               FROM orders o JOIN users u ON u.id = o.user_id LEFT JOIN addresses a ON a.id = o.address_id
+              WHERE o.id <> ? AND (o.user_id = ? OR (? <> '' AND (a.phone = ? OR u.phone = ?)) OR (? <> '' AND u.email = ?))
+                AND o.order_status <> 'cancelled' AND NOT (o.order_status = 'refunded' AND o.delivered_at IS NULL)
+                AND (o.payment_status IN ('paid', 'partial_refund', 'refunded') OR o.order_status <> 'pending')"
+        );
+        $s->execute([(int)$c['id'], $exceptOrder, $uid, $ph, $ph, $ph, $em, $em]);
+        $n = $s->fetch();
+        if ($first && (int)$n['total'] > 0) { return $c['code'] . ' is only for a first order.'; }
+        if ($limit > 0 && (int)$n['with_code'] >= $limit) {
+            return $limit === 1 ? 'You have already used ' . $c['code'] . '.' : 'You have already used ' . $c['code'] . ' ' . $limit . ' times.';
+        }
+    }
+    if ($c['usage_limit'] !== null) {
+        $s = db()->prepare(
+            "SELECT COUNT(*) FROM orders o WHERE o.coupon_id = ? AND o.id <> ? AND o.user_id <> ? AND o.order_status = 'pending' AND o.payment_status = 'unpaid'
+                AND EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.id AND p.status = 'pending' AND p.razorpay_order_id IS NOT NULL AND p.updated_at > NOW() - INTERVAL 10 MINUTE)"
+        );
+        $s->execute([(int)$c['id'], $exceptOrder, $uid]);
+        if ((int)$c['used_count'] + (int)$s->fetchColumn() >= (int)$c['usage_limit']) { return $c['code'] . ' has been fully redeemed.'; }
+    }
+    return null;
+}
+
 /**
  * Validate a coupon code against an order value (selling-price total, before shipping).
  * @return array { ok: bool, message: string, coupon: ?array, discount: float }
@@ -1428,6 +1587,8 @@ function coupon_evaluate(string $code, float $payable): array {
     if ($payable < $min) {
         return $fail('Add ' . money($min - $payable) . ' more to use ' . $c['code'] . ' (minimum order ' . money($min) . ').');
     }
+    $me = current_user();
+    if ($why = coupon_customer_problem($c, $me ? ['user_id' => $me['id'], 'phone' => $me['phone'], 'email' => $me['email']] : [])) { return $fail($why); }
 
     $discount = $c['discount_type'] === 'percentage'
         ? $payable * (float)$c['discount_value'] / 100

@@ -17,7 +17,7 @@ function rzp_config(): array {
  */
 function rzp_api(string $method, string $path, array $body = []): array {
     $cfg = rzp_config();
-    $ch  = curl_init('https://api.razorpay.com/v1/' . ltrim($path, '/'));
+    $ch  = curl_init(rtrim((string)($cfg['api_base'] ?? 'https://api.razorpay.com/v1'), '/') . '/' . ltrim($path, '/'));
 
     $opts = [
         CURLOPT_RETURNTRANSFER => true,
@@ -62,4 +62,43 @@ function rzp_verify_webhook_signature(string $rawBody, string $signature): bool 
     if ($secret === '') { return false; }
     $expected = hash_hmac('sha256', $rawBody, $secret);
     return hash_equals($expected, $signature);
+}
+
+/**
+ * Ask Razorpay what really happened to a payment, and capture it if it is only authorised
+ * (an authorised payment goes back to the customer after a few days unless it is captured).
+ * Returns 'captured' | 'failed' (not paid, refunded, or for another Razorpay order) | 'unknown' (Razorpay didn't answer).
+ */
+function rzp_confirm_payment(string $paymentId, string $rzpOrderId): string {
+    $path = 'payments/' . rawurlencode($paymentId);
+    [$code, $p] = rzp_api('GET', $path);
+    if ($code !== 200 || !is_array($p)) { return in_array($code, [400, 404], true) ? 'failed' : 'unknown'; }
+    if (($p['order_id'] ?? '') !== $rzpOrderId) { return 'failed'; }
+    if (($p['status'] ?? '') === 'authorized') {
+        rzp_api('POST', $path . '/capture', ['amount' => (int)$p['amount'], 'currency' => $p['currency'] ?? 'INR']);
+        [$code, $p] = rzp_api('GET', $path);          // also right when another request captured it at the same moment
+        if ($code !== 200 || !is_array($p) || ($p['status'] ?? '') === 'authorized') { return 'unknown'; }
+    }
+    return ($p['status'] ?? '') === 'captured' ? 'captured' : 'failed';
+}
+
+/**
+ * Look for money that arrived for an unpaid order but never reached us (tab closed, webhook missed)
+ * and confirm the order. Returns true when a payment was found.
+ */
+function rzp_reconcile_order(int $orderId, string $actor = 'system'): bool {
+    $s = db()->prepare("SELECT id, razorpay_order_id FROM payments WHERE order_id = ? AND razorpay_order_id IS NOT NULL AND status NOT IN ('captured', 'refunded') ORDER BY id DESC");
+    $s->execute([$orderId]);
+    $found = false;
+    foreach ($s->fetchAll() as $row) {
+        [$code, $r] = rzp_api('GET', 'orders/' . rawurlencode($row['razorpay_order_id']) . '/payments');
+        if ($code !== 200) { continue; }
+        foreach ($r['items'] ?? [] as $p) {
+            if (!in_array($p['status'] ?? '', ['captured', 'authorized'], true)) { continue; }
+            if (rzp_confirm_payment((string)$p['id'], (string)$row['razorpay_order_id']) !== 'captured') { continue; }
+            finalize_paid_order($orderId, (string)$p['id'], null, $actor, (int)$row['id']);
+            $found = true;
+        }
+    }
+    return $found;
 }

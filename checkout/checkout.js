@@ -148,6 +148,7 @@
         })
         .then(r => r.json())
         .then(res => {
+            if (res.already_paid && res.redirect) { clearCart(); window.location.href = res.redirect; return; }
             if (!res.success) { busy(false); showError(res.message || 'Could not start payment.'); return; }
             const fd = new FormData(form);
             const options = {
@@ -184,7 +185,7 @@
         .then(r => r.json())
         .then(res => {
             if (res.success) {
-                clearCart();
+                if (res.confirmed !== false) clearCart();
                 window.location.href = BASE + '/payment/payment-success.php?order=' + encodeURIComponent(order.order_number);
             } else {
                 window.location.href = BASE + '/payment/payment-failed.php?order=' + encodeURIComponent(order.order_number);

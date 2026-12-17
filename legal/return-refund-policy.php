@@ -3,8 +3,7 @@ $legal_title   = 'Cancellation, Return & Refund Policy';
 $legal_updated = '8 December 2026';
 require __DIR__ . '/_header.php';
 $days = return_window_days();
-// Where customers post their returns (as given by the store owner).
-$returnAddress = ['AngResham', 'Attn: Returns', 'Champanagar, Ambedakar Nagar, Qasba Bhagalpur', 'Bihar 812004', 'India'];
+$returnAddress = array_values(array_filter(array_map('trim', explode("\n", return_address()))));   // Settings → Website → Address for returns
 ?>
 <p>Every AngResham saree is checked by hand before it leaves us. If something isn't right when it reaches you, here is exactly how cancellations, exchanges, returns and refunds work.</p>
 

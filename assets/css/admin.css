@@ -1168,3 +1168,12 @@ html { touch-action: manipulation; }   /* no double-tap zoom (the site does not 
 .rev-photo form { position: absolute; top: 4px; right: 4px; }
 .rev-photo-x { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: rgba(40, 10, 16, .72); color: #fff; border: 0; cursor: pointer; }
 .rev-photo-x:hover { background: var(--pill-red-fg); }
+
+/* Order page: refund amount */
+.refund-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.refund-row label { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--maroon); }
+.refund-row input { width: 110px; padding: 8px 10px; border: 1px solid var(--ad-line); border-radius: 10px; font: inherit; }
+
+/* "Your database needs a small update" strip */
+.db-update { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.db-update span { flex: 1 1 320px; }

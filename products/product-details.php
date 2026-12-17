@@ -28,8 +28,7 @@ $pct   = discount_pct($product['mrp'], $product['selling_price']);
 $save  = max(0, (float)$product['mrp'] - (float)$product['selling_price']);
 $stock = (int)$product['stock_quantity'];
 $out   = $product['status'] === 'out_of_stock' || $stock <= 0;
-$currentUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http')
-            . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . ($_SERVER['REQUEST_URI'] ?? '');
+$currentUrl = abs_url('products/product-details.php?id=' . $id);
 $waMsg = "Hello AngResham, I am interested in this saree:\n"
        . "Product Name: {$product['name']}\n"
        . "Price: " . money($product['selling_price']) . "\n"
@@ -75,8 +74,18 @@ $jsonLd = [
         'price'         => number_format((float)$product['selling_price'], 2, '.', ''),
         'availability'  => $out ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
         'url'           => abs_url('products/product-details.php?id=' . $id),
+        'itemCondition' => 'https://schema.org/NewCondition',
+        'seller'        => ['@type' => 'Organization', 'name' => business_info()['brand']],
+        'shippingDetails' => [
+            '@type'        => 'OfferShippingDetails',
+            'shippingRate' => ['@type' => 'MonetaryAmount', 'currency' => 'INR', 'value' => (float)$product['selling_price'] >= $freeShipAbove ? 0 : $shipCharge],
+            'shippingDestination' => ['@type' => 'DefinedRegion', 'addressCountry' => 'IN'],
+        ],
     ],
 ];
+if (!empty($product['fabric'])) { $jsonLd['material'] = $product['fabric']; }
+if (!empty($product['color']))  { $jsonLd['color'] = $product['color']; }
+if (strcasecmp(trim((string)get_setting('country_of_origin', 'India')), 'India') === 0) { $jsonLd['countryOfOrigin'] = ['@type' => 'Country', 'name' => 'India']; }
 if ($page_image !== '') { $jsonLd['image'] = [$page_image]; }
 if ($rating['count'] > 0) {
     $jsonLd['aggregateRating'] = ['@type' => 'AggregateRating', 'ratingValue' => $rating['stars'], 'reviewCount' => $rating['count']];
@@ -97,6 +106,7 @@ if (!empty($product['color']))        { $facts['Colour'] = $product['color']; }
 if (!empty($product['saree_length'])) { $facts['Length'] = rtrim(rtrim((string)$product['saree_length'], '0'), '.') . ' m'; }
 $facts['Blouse piece'] = ((int)$product['blouse_piece_available'] === 1) ? 'Included' : 'Not included';
 if (!empty($product['occasion']))     { $facts['Occasion'] = $product['occasion']; }
+if (($origin = trim((string)get_setting('country_of_origin', 'India'))) !== '') { $facts['Country of origin'] = $origin; }
 $descParas = array_values(array_filter(array_map('trim', preg_split('/\n\s*\n/', (string)($product['description'] ?? '')))));
 $intro     = trim((string)($product['short_description'] ?? ''));
 // The one-line intro is already shown above the details; do not repeat it as the first description paragraph.
@@ -190,6 +200,7 @@ $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
                     <form class="notify-box" method="post" action="<?= url('products/notify-me.php') ?>" id="notify">
                         <?= csrf_field() ?>
                         <input type="hidden" name="product_id" value="<?= $id ?>">
+                        <div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
                         <h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg> Notify me when it's back</h4>
                         <?php if ($alertFlash): ?><p class="notify-msg <?= e($alertFlash[0]) ?>"><?= e($alertFlash[1]) ?></p><?php endif; ?>
                         <div class="pd-inline">

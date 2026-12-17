@@ -34,6 +34,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($u && empty($u['email_verified_at']) && !empty($u['password_hash'])) {
             if (token_recently_sent((int)$u['id'], 'verify_email', 60)) {
                 $error = 'We just sent a link — please wait a minute before asking for another.';
+            } elseif ($wait = max(rate_limit_hit('resend-ip', client_ip(), 10, 3600), rate_limit_hit('resend', (string)$u['id'], 5, 3600))) {
+                $error = 'You\'ve asked for several links already. Please wait ' . wait_text($wait) . '.';
             } else {
                 $devLink = dev_link_notice(send_verification_email($u), 'confirmation link');
             }

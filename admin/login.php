@@ -4,11 +4,14 @@ require_once __DIR__ . '/../config/config.php';
 require_once ROOT_PATH . '/includes/auth.php';
 
 if (is_admin()) { redirect('admin/dashboard.php'); }
+// A brand-new database has no admin yet: go to the one-time setup instead of a login nobody can pass.
+if (admin_setup_open() && !(int)db()->query("SELECT COUNT(*) FROM admin_users")->fetchColumn()) { redirect('admin/setup.php'); }
 
 /* per-IP throttle (shared with the store login page): 5 wrong attempts → wait 15 minutes */
 $locked = admin_login_wait() > 0;
 
-$error = '';
+$error = !empty($_SESSION['admin_idle']) ? 'You were signed out after an hour without activity. Please sign in again.' : '';
+unset($_SESSION['admin_idle']);
 $email = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = trim($_POST['email'] ?? '');

@@ -62,35 +62,74 @@ function load_shiprocket(): void { require_once ROOT_PATH . '/includes/shiprocke
  * ========================================================================= */
 
 /**
- * An online payment was confirmed (verify-payment.php or the Razorpay webhook — whichever arrives first).
- * Idempotent: the second caller finds the order already paid and does nothing.
- * Returns true when this call did the work.
+ * An online payment was confirmed (verify-payment.php, the Razorpay webhook or the payment check — whichever
+ * arrives first). Idempotent: later callers find the order already paid and do nothing.
+ *  - The sarees are locked and counted first. If someone else bought the last piece meanwhile, the order is
+ *    cancelled and the money sent straight back, instead of selling a saree that isn't there.
+ *  - Paid after the order was cancelled, or paid twice (two tabs): that payment is sent back too.
+ * $paymentRowId = the payments row of this attempt (an order can have several). Returns true when this call did the work.
  */
-function finalize_paid_order(int $orderId, ?string $rzpPaymentId = null, ?string $rzpSignature = null, string $actor = 'customer'): bool {
-    $o = db()->prepare("SELECT * FROM orders WHERE id = ?");
-    $o->execute([$orderId]);
-    $order = $o->fetch();
-    if (!$order || $order['payment_status'] === 'paid') { return false; }
-
+function finalize_paid_order(int $orderId, ?string $rzpPaymentId = null, ?string $rzpSignature = null, string $actor = 'customer', ?int $paymentRowId = null): bool {
+    $short = false; $late = false; $extra = false;
     db()->beginTransaction();
     try {
-        // lock the row so the browser and the webhook can't both finalize
-        $lock = db()->prepare("SELECT payment_status FROM orders WHERE id = ? FOR UPDATE");
-        $lock->execute([$orderId]);
-        if ($lock->fetchColumn() === 'paid') { db()->rollBack(); return false; }
+        // lock the order so the browser and the webhook can't both finalize
+        $o = db()->prepare("SELECT * FROM orders WHERE id = ? FOR UPDATE");
+        $o->execute([$orderId]);
+        $order = $o->fetch();
+        if (!$order) { db()->rollBack(); return false; }
 
-        db()->prepare("UPDATE payments SET status = 'captured', razorpay_payment_id = COALESCE(?, razorpay_payment_id),
-                              razorpay_signature = COALESCE(?, razorpay_signature), paid_at = COALESCE(paid_at, NOW())
-                        WHERE order_id = ? AND payment_gateway = 'razorpay' ORDER BY id DESC LIMIT 1")
-            ->execute([$rzpPaymentId, $rzpSignature, $orderId]);
-        $wasCancelled = in_array($order['order_status'], ['cancelled'], true);
-        db()->prepare("UPDATE orders SET payment_status = 'paid', order_status = IF(order_status IN ('pending'), 'confirmed', order_status) WHERE id = ?")
-            ->execute([$orderId]);
-        db()->prepare("UPDATE order_items SET item_status = 'confirmed' WHERE order_id = ? AND item_status = 'pending'")->execute([$orderId]);
-        if (!$wasCancelled) { reduce_stock_for_order($orderId); }
-        db()->prepare("DELETE FROM cart WHERE user_id = ?")->execute([(int)$order['user_id']]);
-        if (!empty($order['coupon_id'])) {
-            db()->prepare("UPDATE coupons SET used_count = used_count + 1 WHERE id = ?")->execute([(int)$order['coupon_id']]);
+        $s = db()->prepare("SELECT * FROM payments WHERE order_id = ? AND payment_gateway = 'razorpay' ORDER BY id DESC");
+        $s->execute([$orderId]);
+        $rows = $s->fetchAll();
+        $row  = null;
+        foreach ($rows as $r) {
+            if ($paymentRowId ? (int)$r['id'] === $paymentRowId : $row === null) { $row = $r; }
+        }
+
+        if (in_array($order['payment_status'], ['paid', 'refunded', 'partial_refund'], true)) {
+            $known = !$rzpPaymentId || array_filter($rows, fn($r) => $r['razorpay_payment_id'] === $rzpPaymentId && in_array($r['status'], ['captured', 'refunded'], true));
+            if ($known || !$row) { db()->rollBack(); return false; }
+            $extra = true;                               // a second, different payment for an order that is already paid
+            if (in_array($row['status'], ['captured', 'refunded'], true)) {
+                db()->prepare("INSERT INTO payments (order_id, payment_gateway, razorpay_order_id, amount, currency, payment_method, status) VALUES (?, 'razorpay', ?, ?, ?, 'razorpay', 'pending')")
+                    ->execute([$orderId, $row['razorpay_order_id'], $row['amount'], $row['currency']]);
+                $row['id'] = (int)db()->lastInsertId();
+            }
+        }
+        if ($row) {
+            db()->prepare("UPDATE payments SET status = 'captured', razorpay_payment_id = COALESCE(?, razorpay_payment_id),
+                                  razorpay_signature = COALESCE(?, razorpay_signature), paid_at = COALESCE(paid_at, NOW()), failed_at = NULL WHERE id = ?")
+                ->execute([$rzpPaymentId, $rzpSignature, (int)$row['id']]);
+        }
+        if (!$extra) {
+            $late = $order['order_status'] === 'cancelled';
+            if (!$late) {
+                $need = db()->prepare("SELECT product_id, SUM(quantity) AS qty FROM order_items WHERE order_id = ? GROUP BY product_id ORDER BY product_id");
+                $need->execute([$orderId]);
+                $lock = db()->prepare("SELECT stock_quantity FROM products WHERE id = ? FOR UPDATE");
+                foreach ($need->fetchAll() as $n) {
+                    $lock->execute([(int)$n['product_id']]);
+                    $have = $lock->fetchColumn();
+                    $lock->closeCursor();
+                    if ($have === false || (int)$have < (int)$n['qty']) { $short = true; }
+                }
+            }
+            if ($late || $short) {
+                db()->prepare("UPDATE orders SET payment_status = 'paid', order_status = 'cancelled', cancelled_at = COALESCE(cancelled_at, NOW()) WHERE id = ?")->execute([$orderId]);
+                db()->prepare("UPDATE order_items SET item_status = 'cancelled' WHERE order_id = ?")->execute([$orderId]);
+                db()->prepare("INSERT INTO refund_requests (order_id, user_id, payment_id, reason, refund_amount, status, requested_at) VALUES (?, ?, ?, ?, ?, 'approved', NOW())")
+                    ->execute([$orderId, (int)$order['user_id'], $row ? (int)$row['id'] : null, $short ? 'Sold out before the payment arrived' : 'Paid after the order was cancelled', $order['total_amount']]);
+            } else {
+                db()->prepare("UPDATE orders SET payment_status = 'paid', order_status = IF(order_status = 'pending', 'confirmed', order_status) WHERE id = ?")->execute([$orderId]);
+                db()->prepare("UPDATE order_items SET item_status = 'confirmed' WHERE order_id = ? AND item_status = 'pending'")->execute([$orderId]);
+                reduce_stock_for_order($orderId);
+                db()->prepare("DELETE FROM cart WHERE user_id = ?")->execute([(int)$order['user_id']]);
+                if (!empty($order['coupon_id'])) {
+                    db()->prepare("UPDATE coupons SET used_count = used_count + 1 WHERE id = ?")->execute([(int)$order['coupon_id']]);
+                }
+                ensure_invoice_number($orderId);
+            }
         }
         db()->commit();
     } catch (Throwable $e) {
@@ -98,17 +137,25 @@ function finalize_paid_order(int $orderId, ?string $rzpPaymentId = null, ?string
         throw $e;
     }
 
-    log_activity('payment_confirmed', 'order', $orderId, 'Online payment confirmed' . ($actor === 'webhook' ? ' by Razorpay webhook' : ''), $actor);
-    if (!empty($wasCancelled)) {
-        // Paid after the store had already released it (e.g. paid very late) → refund instead of shipping.
-        $pay = db()->prepare("SELECT id FROM payments WHERE order_id = ? ORDER BY id DESC LIMIT 1");
-        $pay->execute([$orderId]);
-        db()->prepare("INSERT INTO refund_requests (order_id, user_id, payment_id, reason, refund_amount, status, requested_at) VALUES (?, ?, ?, 'Paid after the order was cancelled', ?, 'approved', NOW())")
-            ->execute([$orderId, (int)$order['user_id'], $pay->fetchColumn() ?: null, $order['total_amount']]);
-        log_activity('late_payment_refund', 'order', $orderId, 'Payment arrived after auto-cancel — refund queued', 'system');
+    if ($extra) {
+        log_activity('duplicate_payment', 'order', $orderId, 'Paid a second time — sending the extra payment back', 'system');
+        auto_refund_payment((int)$row['id']);
+        return false;
+    }
+    $by = ['webhook' => ' by Razorpay webhook', 'system' => ' by the payment check'][$actor] ?? '';
+    log_activity('payment_confirmed', 'order', $orderId, 'Online payment confirmed' . $by, $actor);
+    if ($late || $short) {
+        log_activity($short ? 'sold_out_refund' : 'late_payment_refund', 'order', $orderId,
+            $short ? 'The last piece was bought by someone else first — order cancelled, refund started' : 'Payment arrived after the order was cancelled — refund started', 'system');
+        if ($short) {
+            send_order_status_email($orderId, 'We\'re so sorry — your saree was just sold',
+                '<p>Another customer bought the last piece moments before your payment reached us, so we couldn\'t keep it for you. Your order is cancelled and the full amount is being sent back to your original payment method.</p>');
+        }
+        if ($row) { auto_refund_payment((int)$row['id']); }
         return true;
     }
     try {
+        store_order_tax($orderId);
         send_order_emails($orderId);
         low_stock_check_order($orderId);
         auto_book_shipment($orderId);
@@ -118,16 +165,89 @@ function finalize_paid_order(int $orderId, ?string $rzpPaymentId = null, ?string
     return true;
 }
 
+/** How much of a captured payment hasn't been refunded yet. */
+function payment_refundable(array $pay): float {
+    if (($pay['status'] ?? '') !== 'captured') { return 0.0; }
+    $done = 0.0;
+    if (db_has_table('payment_refunds')) {
+        $s = db()->prepare("SELECT COALESCE(SUM(amount), 0) FROM payment_refunds WHERE payment_id = ?");
+        $s->execute([(int)$pay['id']]);
+        $done = (float)$s->fetchColumn();
+    }
+    return max(0.0, round((float)$pay['amount'] - $done, 2));
+}
+
+/** The payment that counts for an order: the captured one, else a refunded one, else the latest try. */
+function order_main_payment(int $orderId): ?array {
+    $s = db()->prepare("SELECT * FROM payments WHERE order_id = ? ORDER BY (status = 'captured') DESC, (status = 'refunded') DESC, id DESC LIMIT 1");
+    $s->execute([$orderId]);
+    return $s->fetch() ?: null;
+}
+
 /**
- * Money went back to the customer through Razorpay (admin "Refund" button or the refund.processed webhook).
- * Idempotent per refund id. Closes open refund requests and, on a full refund, puts stock back when the
- * saree never left (confirmed / packed) or is coming back on a return request.
+ * Send everything that is left of a payment back through Razorpay, without waiting for the admin.
+ * If Razorpay refuses, the store gets an email and the refund stays open in Returns & refunds.
  */
-function mark_order_refunded(int $orderId, string $refundId, float $amount, bool $partial, string $actor = 'admin'): bool {
-    $p = db()->prepare("SELECT * FROM payments WHERE order_id = ? ORDER BY id DESC LIMIT 1");
-    $p->execute([$orderId]);
-    $pay = $p->fetch();
-    if (!$pay || ($pay['status'] === 'refunded' && $pay['refund_id'] === $refundId)) { return false; }
+function auto_refund_payment(int $paymentRowId): bool {
+    require_once ROOT_PATH . '/includes/razorpay.php';
+    $s = db()->prepare("SELECT p.*, o.order_number FROM payments p JOIN orders o ON o.id = p.order_id WHERE p.id = ?");
+    $s->execute([$paymentRowId]);
+    $pay  = $s->fetch();
+    $left = $pay ? payment_refundable($pay) : 0.0;
+    if (!$pay || empty($pay['razorpay_payment_id']) || $left <= 0) { return false; }
+    // Razorpay knows exactly how much of this payment is still with us
+    [$c, $rp] = rzp_api('GET', 'payments/' . rawurlencode($pay['razorpay_payment_id']));
+    if ($c === 200 && isset($rp['amount'])) { $left = min($left, max(0, ((int)$rp['amount'] - (int)($rp['amount_refunded'] ?? 0)) / 100)); }
+    if ($left <= 0) { return false; }
+    [$code, $resp, $err] = rzp_api('POST', 'payments/' . rawurlencode($pay['razorpay_payment_id']) . '/refund', ['amount' => (int)round($left * 100)]);
+    if ($code === 200 && !empty($resp['id'])) {
+        mark_order_refunded((int)$pay['order_id'], (string)$resp['id'], ($resp['amount'] ?? 0) / 100, false, 'system', $paymentRowId);
+        return true;
+    }
+    $why = $resp['error']['description'] ?? ($err ?: 'no answer from Razorpay');
+    log_activity('refund_failed', 'order', (int)$pay['order_id'], 'Automatic refund of ' . money($left) . ' failed: ' . $why, 'system');
+    $to = store_notify_email();
+    if ($to !== '') {
+        send_mail($to, 'AngResham', 'ACTION NEEDED: refund ' . money($left) . ' for order ' . $pay['order_number'], mail_layout('A refund needs you',
+            '<p>Order <b>' . e($pay['order_number']) . '</b> must be refunded (' . e(money($left)) . ', payment <b>' . e($pay['razorpay_payment_id']) . '</b>), but the automatic refund didn\'t go through.</p>'
+            . '<p><b>Reason:</b> ' . e($why) . '</p><p>Refund it from the order page, or in your Razorpay dashboard.</p>',
+            'Open the order', abs_url('admin/orders/order-details.php?id=' . (int)$pay['order_id'])));
+    }
+    return false;
+}
+
+/**
+ * Money went back to the customer through Razorpay (admin "Refund" button, an automatic refund or the refund.processed
+ * webhook). Counted once per refund id; several partial refunds add up. Once everything is back: closes open refund
+ * requests and puts stock back when the saree never left (confirmed / packed) or is coming back on a return request.
+ */
+function mark_order_refunded(int $orderId, string $refundId, float $amount, bool $partial, string $actor = 'admin', ?int $paymentRowId = null): bool {
+    $pay = null;
+    if ($paymentRowId) {
+        $p = db()->prepare("SELECT * FROM payments WHERE id = ? AND order_id = ?");
+        $p->execute([$paymentRowId, $orderId]);
+        $pay = $p->fetch() ?: null;
+    }
+    $pay = $pay ?: order_main_payment($orderId);
+    if (!$pay || $pay['refund_id'] === $refundId) { return false; }
+    if (db_has_table('payment_refunds')) {
+        $ins = db()->prepare("INSERT IGNORE INTO payment_refunds (payment_id, refund_id, amount) VALUES (?, ?, ?)");
+        $ins->execute([(int)$pay['id'], $refundId, $amount]);
+        if ($ins->rowCount() === 0) { return false; }            // the webhook repeating what we already know
+        $partial = payment_refundable(['status' => 'captured'] + $pay) > 0.009;
+    }
+    db()->prepare("UPDATE payments SET status = ?, refund_id = ? WHERE id = ?")->execute([$partial ? 'captured' : 'refunded', $refundId, (int)$pay['id']]);
+
+    // An extra payment (the order was paid twice) goes back without touching the order itself
+    $other = db()->prepare("SELECT 1 FROM payments WHERE order_id = ? AND id <> ? AND status = 'captured' LIMIT 1");
+    $other->execute([$orderId, (int)$pay['id']]);
+    if ($other->fetchColumn()) {
+        send_order_status_email($orderId, 'We\'ve returned your extra payment',
+            '<p>This order was paid twice. We\'ve sent the extra <b>' . e(money($amount)) . '</b> back to your original payment method — it usually shows within 5–7 working days. Your order itself isn\'t affected.</p>');
+        log_activity('refund', 'order', $orderId, 'Extra payment refunded ' . money($amount), $actor);
+        return true;
+    }
+
     $o = db()->prepare("SELECT order_status FROM orders WHERE id = ?");
     $o->execute([$orderId]);
     $prev = (string)$o->fetchColumn();
@@ -137,7 +257,6 @@ function mark_order_refunded(int $orderId, string $refundId, float $amount, bool
     $restock = !$partial && order_holds_stock($orderId)
         && (in_array($prev, ['confirmed', 'processing'], true) || (in_array($prev, ['delivered', 'return_requested'], true) && $hasOpen));
 
-    db()->prepare("UPDATE payments SET status = 'refunded', refund_id = ? WHERE id = ?")->execute([$refundId, (int)$pay['id']]);
     db()->prepare("UPDATE orders SET payment_status = ?, order_status = IF(?, order_status, 'refunded') WHERE id = ?")
         ->execute([$partial ? 'partial_refund' : 'refunded', $partial ? 1 : 0, $orderId]);
     if ($hasOpen) {
@@ -212,7 +331,8 @@ function customer_cancel_order(int $orderId, string $reason): array {
     }
     $reason = in_array($reason, cancel_reasons(), true) ? $reason : 'Other';
     $isCod  = $order['gateway'] === 'cod';
-    $paid   = $order['payment_status'] === 'paid';
+    $paid   = order_paid($order);
+    $back   = $paid ? order_refund_due($order) : 0.0;
     $couponCounted = !empty($order['coupon_id']) && ($isCod || $paid);
 
     [$ok, $msg] = admin_change_order_status($orderId, 'cancelled', true, 'customer', 'customer: ' . strtolower($reason));
@@ -243,7 +363,7 @@ function customer_cancel_order(int $orderId, string $reason): array {
     }
 
     if ($paid && !$isCod) {
-        return [true, 'Your order has been cancelled. Your refund of ' . money($order['total_amount']) . ' will go back to your original payment method — it usually shows within 5–7 working days.'];
+        return [true, 'Your order has been cancelled. Your refund of ' . money($back) . ' will go back to your original payment method — it usually shows within 5–7 working days.'];
     }
     if ($isCod) { return [true, 'Your order has been cancelled. Nothing to pay — it was Cash on Delivery.']; }
     return [true, 'Your order has been cancelled. You haven\'t been charged.'];
@@ -400,9 +520,10 @@ function run_automations(bool $force = false): array {
     @set_time_limit(120);
 
     // Remember the public address so emails sent from the command line link correctly.
-    if (PHP_SAPI !== 'cli' && !empty($_SERVER['HTTP_HOST'])) { @file_put_contents(ROOT_PATH . '/logs/site-url.txt', abs_url('')); }
+    if (PHP_SAPI !== 'cli' && (APP_ENV !== 'production' || configured_origin() !== '')) { @file_put_contents(ROOT_PATH . '/logs/site-url.txt', abs_url('')); }
 
     $jobs = [
+        'Missed payments found'     => 'auto_job_payment_check',
         'Unpaid orders cancelled'   => 'auto_job_cancel_unpaid',
         'Payment reminders'         => 'auto_job_payment_reminders',
         'Parcels auto-delivered'    => 'auto_job_auto_deliver',
@@ -422,6 +543,21 @@ function run_automations(bool $force = false): array {
     return $out;
 }
 
+/** Ask Razorpay about recent unpaid orders, in case the customer paid but the tab closed and the webhook never came. */
+function auto_job_payment_check(): int {
+    require_once ROOT_PATH . '/includes/razorpay.php';
+    if (!razorpay_ready()) { return 0; }
+    $ids = db()->query(
+        "SELECT o.id FROM orders o WHERE o.order_status = 'pending' AND o.payment_status IN ('unpaid','failed')
+            AND o.placed_at < NOW() - INTERVAL 5 MINUTE AND o.placed_at > NOW() - INTERVAL 7 DAY
+            AND EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.id AND p.razorpay_order_id IS NOT NULL)
+          ORDER BY o.id DESC LIMIT 15"
+    )->fetchAll(PDO::FETCH_COLUMN);
+    $n = 0;
+    foreach ($ids as $id) { if (rzp_reconcile_order((int)$id)) { $n++; } }
+    return $n;
+}
+
 /** Online orders whose payment never completed: remind once after an hour, release after N hours. */
 function auto_job_cancel_unpaid(): int {
     $hours = auto_num('auto_cancel_unpaid_hours', 24);
@@ -434,7 +570,9 @@ function auto_job_cancel_unpaid(): int {
           LIMIT 50"
     )->fetchAll();
     $n = 0;
+    if ($rows) { require_once ROOT_PATH . '/includes/razorpay.php'; }
     foreach ($rows as $r) {
+        if (razorpay_ready() && rzp_reconcile_order((int)$r['id'])) { continue; }     // it was paid after all
         [$ok] = admin_change_order_status((int)$r['id'], 'cancelled', false, 'system', "payment not completed in {$hours}h");
         if (!$ok) { continue; }
         $n++;
@@ -465,7 +603,7 @@ function auto_job_payment_reminders(): int {
         send_mail($r['email'], (string)$r['full_name'], 'Your sarees are waiting — complete order ' . $r['order_number'], mail_layout(
             'Your sarees are still waiting',
             '<p>Hello ' . e($r['full_name']) . ',</p><p>It looks like the payment for order <b>' . e($r['order_number']) . '</b> (' . e(money($r['total_amount'])) . ') didn\'t go through.</p>'
-            . '<p>Your bag is saved — complete checkout' . ($hours > 0 ? ' within ' . $hours . ' hours of ordering' : '') . ' to keep these sarees. Cash on Delivery is available too.</p>',
+            . '<p>Your bag is saved — complete checkout' . ($hours > 0 ? ' within ' . $hours . ' hours of ordering' : '') . ' to keep these sarees.' . (cod_enabled() ? ' Cash on Delivery is available too.' : '') . '</p>',
             'Complete my order', abs_url('checkout/')));
         log_activity('payment_reminder', 'order', (int)$r['id'], 'Payment reminder emailed');
         $n++;
@@ -597,6 +735,7 @@ function auto_job_housekeeping(): string {
             $notes[] = basename($f) . ' trimmed';
         }
     }
+    foreach (glob(ROOT_PATH . '/logs/limits/*.json') ?: [] as $f) { if (filemtime($f) < time() - 2 * 86400) { @unlink($f); } }
     foreach (glob(ROOT_PATH . '/logs/admin-login-*.json') ?: [] as $f) { if (filemtime($f) < time() - 86400) { @unlink($f); } }
     try { $n = db()->exec("DELETE FROM user_tokens WHERE (used_at IS NOT NULL OR expires_at < NOW()) AND created_at < NOW() - INTERVAL 30 DAY"); if ($n) { $notes[] = "$n old email links"; } } catch (Throwable $e) {}
     $n = db()->exec("DELETE FROM activity_log WHERE created_at < NOW() - INTERVAL 12 MONTH");

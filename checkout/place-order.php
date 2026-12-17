@@ -47,6 +47,17 @@ if ($cart['coupon_message'] !== '') {
     json_out(['success' => false, 'message' => $cart['coupon_message'] . ' Please review your total.', 'coupon_removed' => true], 409);
 }
 
+// Promo limits per customer are checked again here, where the phone and email are known (also for guests)
+if ($cart['coupon_id']) {
+    $c = db()->prepare("SELECT * FROM coupons WHERE id = ?");
+    $c->execute([$cart['coupon_id']]);
+    $who = ['user_id' => is_logged_in() ? (int)$_SESSION['user_id'] : 0, 'phone' => $phone, 'email' => $email];
+    if (($coupon = $c->fetch()) && ($why = coupon_customer_problem($coupon, $who))) {
+        unset($_SESSION['coupon_code']);
+        json_out(['success' => false, 'message' => $why . ' The code was removed — please review your total.', 'coupon_removed' => true], 409);
+    }
+}
+
 try {
     db()->beginTransaction();
 
@@ -101,6 +112,8 @@ try {
         }
     }
 
+    order_tax_snapshot($orderId);      // HSN + GST rate as they are today
+
     // Payment record
     $payStmt = db()->prepare(
         "INSERT INTO payments (order_id, payment_gateway, amount, currency, payment_method, status)
@@ -124,6 +137,7 @@ try {
         if ($cart['coupon_id']) {
             db()->prepare("UPDATE coupons SET used_count = used_count + 1 WHERE id = ?")->execute([$cart['coupon_id']]);
         }
+        ensure_invoice_number($orderId);
     }
 
     db()->commit();
@@ -134,6 +148,7 @@ try {
     on_order_placed($orderId, $isCod);   // automation: low-stock alert + courier booking (COD)
     if ($isCod) {
         unset($_SESSION['coupon_code']);
+        store_order_tax($orderId);
         send_order_emails($orderId);
         json_out([
             'success'      => true,
@@ -162,5 +177,6 @@ try {
     ], 409);
 } catch (Throwable $e) {
     if (db()->inTransaction()) { db()->rollBack(); }
+    error_log('place-order: ' . $e->getMessage());
     json_out(['success' => false, 'message' => 'Could not place your order. Please try again.'], 500);
 }

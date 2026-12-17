@@ -203,11 +203,9 @@ function app_debug(): bool {
 
 /** Absolute URL for links inside emails. */
 function abs_url(string $path = ''): string {
-    // Same HTTPS detection as the rest of the site (also behind a hosting proxy / Cloudflare);
-    // the live site is always HTTPS, so links in emails sent by the scheduler use https too.
-    $https = APP_HTTPS || (defined('APP_ENV') && APP_ENV === 'production');
-    $host  = $_SERVER['HTTP_HOST'] ?? 'localhost';
-    return ($https ? 'https' : 'http') . '://' . $host . url($path);
+    // On the live site this is the store's fixed address, never the Host header a visitor sent
+    // (otherwise a forged request could put someone else's domain into a password-reset email).
+    return site_origin() . url($path);
 }
 
 function mail_log(string $entry): void {

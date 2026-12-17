@@ -133,9 +133,9 @@ $lotus = lx_lotus();
                             <?php if ($mm_occasions): foreach ($mm_occasions as $o): ?>
                                 <a href="<?= url('products/?occasion=' . rawurlencode($o)) ?>"><?= e($o) ?></a>
                             <?php endforeach; else: ?>
-                                <a href="<?= url('products/?category=wedding-sarees') ?>">Wedding</a>
-                                <a href="<?= url('products/?category=party-wear') ?>">Party &amp; Festive</a>
-                                <a href="<?= url('products/?category=daily-wear') ?>">Everyday Grace</a>
+                                <a href="<?= url(shop_path('wedding-sarees', 'wedding')) ?>">Wedding</a>
+                                <a href="<?= url(shop_path('party-wear', 'party')) ?>">Party &amp; Festive</a>
+                                <a href="<?= url(shop_path('daily-wear', 'daily')) ?>">Everyday Grace</a>
                             <?php endif; ?>
                         </div>
                         <div class="mega-col">
@@ -143,7 +143,7 @@ $lotus = lx_lotus();
                             <?php foreach ($mm_prices as $label => $path): ?><a href="<?= url($path) ?>"><?= e($label) ?></a><?php endforeach; ?>
                             <a href="<?= url('products/?sort=price_high') ?>">Most Luxurious</a>
                         </div>
-                        <a class="mega-feature" href="<?= url('products/?category=wedding-sarees') ?>">
+                        <a class="mega-feature" href="<?= url(shop_path('wedding-sarees', 'wedding')) ?>">
                             <?= lx_mandala('mega-mandala') ?>
                             <span class="mf-eyebrow">The Wedding Edit</span>
                             <span class="mf-title">Heirlooms for <em>your</em> day</span>
@@ -153,8 +153,8 @@ $lotus = lx_lotus();
                 </div>
             </div>
             <a href="<?= url('products/?sort=latest') ?>">New Arrivals</a>
-            <a href="<?= url('products/?category=wedding-sarees') ?>">Wedding Edit</a>
-            <a href="<?= url('products/?category=banarasi-sarees') ?>">Banarasi</a>
+            <a href="<?= url(shop_path('wedding-sarees', 'wedding')) ?>">Wedding Edit</a>
+            <a href="<?= url(shop_path('banarasi-sarees', 'banarasi')) ?>">Banarasi</a>
             <a href="<?= url('products/?sort=best') ?>">Best Sellers</a>
             <a href="<?= url('legal/about.php') ?>">Our Story</a>
         </div>

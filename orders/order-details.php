@@ -32,9 +32,7 @@ $it = db()->prepare("SELECT * FROM order_items WHERE order_id = ?");
 $it->execute([$order['id']]);
 $items = $it->fetchAll();
 
-$pm = db()->prepare("SELECT * FROM payments WHERE order_id = ? ORDER BY id DESC LIMIT 1");
-$pm->execute([$order['id']]);
-$payment = $pm->fetch();
+$payment = order_main_payment((int)$order['id']);
 
 $sh = db()->prepare("SELECT * FROM shipments WHERE order_id = ? ORDER BY id DESC LIMIT 1");
 $sh->execute([$order['id']]);

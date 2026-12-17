@@ -7,6 +7,7 @@
 require_once __DIR__ . '/../../config/config.php';
 require_once ROOT_PATH . '/includes/auth.php';
 require_once ROOT_PATH . '/includes/shiprocket.php';
+require_once ROOT_PATH . '/includes/migrations.php';
 require_admin();
 
 /* ---------------- actions ---------------- */
@@ -17,6 +18,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $do = $_POST['do'] ?? '';
     $isLive = store_launched();
+
+    if ($do === 'migrate') {
+        @set_time_limit(300);
+        [$ran, $err] = db_run_migrations();
+        log_activity('database', 'store', null, $err === '' ? 'Database updated (' . count($ran) . ' step(s))' : 'Database update stopped: ' . $err, 'admin');
+        $_SESSION['admin_flash'] = $err === '' ? ['ok', $ran ? 'Database updated. Everything matches the new files now.' : 'The database was already up to date.']
+                                               : ['bad', 'The update stopped at ' . $err . ' — nothing was deleted. Send this message to your developer.'];
+        redirect('admin/settings/launch.php');
+    }
 
     if ($do === 'mark_live' || $do === 'unlock_tools') {
         $on = $do === 'mark_live';
@@ -88,7 +98,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
         db()->exec("DELETE FROM activity_log WHERE ref_type = 'order'");
-        db()->exec("DELETE FROM orders");                       // items, payments, shipments, tracking, refunds cascade
+        // The database refuses to delete an order that still has records, so they go first (only here, before launch)
+        if (db_has_table('payment_refunds')) { db()->exec("DELETE FROM payment_refunds"); }
+        foreach (['refund_requests', 'shipments', 'payments', 'order_items'] as $t) { db()->exec("DELETE FROM $t"); }
+        db()->exec("DELETE FROM orders");
+        if (db_has_table('invoice_counters')) { db()->exec("DELETE FROM invoice_counters"); }      // real invoices start at 00001
         db()->exec("UPDATE coupons SET used_count = 0");
         drop_review_photo_files('1');                      // their photo files too
         db()->exec("DELETE FROM product_reviews");              // reviews can only come from (test) orders so far
@@ -133,7 +147,14 @@ $biz = business_info();
 $rzp = require ROOT_PATH . '/config/razorpay-config.php';
 $isLiveKey   = strpos((string)$rzp['key_id'], 'rzp_live_') === 0;
 $admin       = current_admin();
-$defaultPass = password_verify('admin123', (string)$admin['password_hash']);
+$weakAdmins  = array_column(array_filter(db()->query("SELECT email, password_hash FROM admin_users WHERE status = 'active'")->fetchAll(),
+    fn($a) => password_verify('admin123', (string)$a['password_hash'])), 'email');
+$pendingDb   = db_pending_migrations();
+$fixedSite   = configured_origin();
+$lostPhotos  = [];
+foreach (db()->query("SELECT DISTINCT p.id, p.name, i.image_url FROM product_images i JOIN products p ON p.id = i.product_id WHERE i.status = 'active' AND i.image_url LIKE 'assets/%'") as $r) {
+    if (strpos($r['image_url'], '.php') === false && !is_file(ROOT_PATH . '/' . strtok($r['image_url'], '?'))) { $lostPhotos[(int)$r['id']] = $r['name']; }
+}
 $dbUser      = (string)($GLOBALS['DB_USER'] ?? '');
 $dbPass      = (string)($GLOBALS['DB_PASS'] ?? '');
 $demoCount   = (int)$q("SELECT COUNT(*) FROM products WHERE sku LIKE 'DEMO-%' AND status <> 'inactive'");
@@ -171,7 +192,11 @@ $sections = [
         $C(APP_DEBUG ? ($onLive ? 'bad' : 'info') : 'ok', 'Technical errors hidden from visitors',
             APP_DEBUG ? 'Errors are shown on screen — fine on your computer.' : 'Errors are hidden from visitors and written to logs/php-errors.log.',
             APP_DEBUG && $onLive ? 'Set \'mode\' => \'auto\' (or \'production\') in config/environment.php.' : 'This switches automatically on the live server (config/environment.php → mode: auto).'),
-        $C($defaultPass ? 'bad' : 'ok', 'Admin password changed', $defaultPass ? 'You are still using the default password "admin123" — anyone could open this panel.' : 'The default password is no longer in use.', $defaultPass ? 'Choose a strong password (12+ characters).' : '', 'admin/settings/account.php', 'My account'),
+        $C($pendingDb ? 'bad' : 'ok', 'Database up to date', $pendingDb ? count($pendingDb) . ' update(s) waiting: ' . implode(', ', $pendingDb) : 'The database matches the website files.', $pendingDb ? 'Press "Update database" at the top of this page.' : ''),
+        $C(admin_setup_open() ? ($onLive ? 'bad' : 'warn') : 'ok', 'One-time admin setup closed', admin_setup_open() ? 'The setup page (admin/setup.php) has not been used yet.' . ($onLive ? ' It asks for a code from your hosting files, but close it all the same.' : '') : 'The setup page can\'t be used again.', admin_setup_open() ? 'Change your admin password once in My account — that closes it.' : '', 'admin/settings/account.php', 'My account'),
+        $onLive ? $C($fixedSite === '' ? 'bad' : ($fixedSite === request_origin() ? 'ok' : 'warn'), 'Website address fixed', $fixedSite === '' ? 'Not set — links in password-reset emails could be forged.' : 'Emails and Google links use ' . $fixedSite . ($fixedSite === request_origin() ? '.' : ', but you are on ' . request_origin() . ' now.'), 'Enter your real domain under Website address.', 'admin/settings/website-settings.php', 'Website settings')
+                : $C('info', 'Website address fixed', 'Checked on the live server (it fills itself in when you first open the admin panel there).'),
+        $C($weakAdmins ? 'bad' : 'ok', 'Admin password changed', $weakAdmins ? 'Still using the default password "admin123": ' . implode(', ', $weakAdmins) . ' — anyone could open this panel.' : 'The default password is no longer in use.', $weakAdmins ? 'Choose a strong password (12+ characters).' : '', 'admin/settings/account.php', 'My account'),
         $C(($dbUser === 'root' || strlen($dbPass) < 10) ? ($onLive ? 'bad' : 'warn') : 'ok', 'Database login',
             $dbUser === 'root' ? 'The site connects to MySQL as "root" with a short password.' : 'The site uses its own database user.',
             'On your hosting, create a database + user with a long random password (the hosting panel does this), then put them in config/db.php.'),
@@ -181,8 +206,8 @@ $sections = [
     'Payments & email' => [
         $C(mail_ready() ? 'ok' : 'bad', 'Emails are actually sent', mail_ready() ? 'Order, account and refund emails go out through Gmail.' : 'Emails are only written to a log file — customers get no order confirmations, password resets or refund mails.', mail_ready() ? '' : 'Add a Gmail address and its 16-letter App Password in Settings → Email, then send yourself a test email.', 'admin/settings/email.php', 'Email settings'),
         $C(razorpay_ready() ? ($isLiveKey ? 'ok' : 'warn') : 'warn', 'Online payments (Razorpay)',
-            razorpay_ready() ? ($isLiveKey ? 'Live Razorpay keys are in place.' : 'TEST keys are in place — real customers can\'t pay yet.') : 'No Razorpay keys — the store takes Cash on Delivery only.',
-            $isLiveKey ? '' : 'Activate your Razorpay account (needs the policy pages, business details and bank account), then put the rzp_live_ keys in config/razorpay-config.php.', 'admin/settings/payment-settings.php', 'Payment settings'),
+            razorpay_ready() ? ($isLiveKey ? 'Live Razorpay keys are in place.' : 'TEST keys are in place — real customers can\'t pay yet.') : 'No Razorpay keys — customers can\'t order yet (the store is prepaid only).',
+            $isLiveKey ? '' : 'Activate your Razorpay account (needs the policy pages, business details and bank account), then put the rzp_live_ keys in config/razorpay-config.local.php on the server. In the Razorpay dashboard also switch on Settings → Payment capture → Automatic.', 'admin/settings/payment-settings.php', 'Payment settings'),
         razorpay_ready() ? $C(($rzp['webhook_secret'] ?? '') !== '' && stripos((string)$rzp['webhook_secret'], 'YOUR') === false ? 'ok' : 'bad', 'Razorpay webhook secret', 'Confirms payments even if a customer closes the tab after paying.', 'Razorpay dashboard → Webhooks → add ' . abs_url('payment/razorpay-webhook.php') . ' (events: payment.captured, payment.failed, refund.processed) and copy its secret into config/razorpay-config.php.')
                          : $C('info', 'Razorpay webhook', 'Set this up when you add Razorpay keys.', 'Webhook URL: ' . abs_url('payment/razorpay-webhook.php')),
         $C(cod_enabled() || online_payment_enabled() ? 'ok' : 'bad', 'Customers can pay', 'Checkout offers: ' . (implode(' + ', array_filter([online_payment_enabled() ? 'online payment' : '', cod_enabled() ? 'Cash on Delivery' : ''])) ?: 'nothing') . '.'),
@@ -194,6 +219,7 @@ $sections = [
         $C($biz['grievance'] !== '' ? 'ok' : 'bad', 'Grievance officer', $biz['grievance'] ? $biz['grievance'] . ' · ' . $biz['grievance_email'] : 'Not set — required by the Consumer Protection (E-Commerce) Rules.', '', 'admin/settings/website-settings.php', 'Website settings'),
         $C($biz['city'] !== '' ? 'ok' : 'warn', 'City for legal disputes', $biz['city'] ?: 'Not set — Terms say "our registered place of business".', '', 'admin/settings/website-settings.php', 'Website settings'),
         $C($biz['email'] !== '' && $biz['email'] !== 'support@angresham.com' ? 'ok' : 'warn', 'Support email', ($biz['email'] ?: 'Not set') . ($biz['email'] === 'support@angresham.com' ? ' — the sample address. Use one you actually read (and own the domain of).' : ''), '', 'admin/settings/website-settings.php', 'Website settings'),
+        $C($biz['gstin'] === '' ? 'info' : (gst_default_hsn() !== '' && gst_default_rate() !== null ? 'ok' : 'warn'), 'GST on invoices', $biz['gstin'] === '' ? 'No GSTIN, so invoices are titled "Invoice".' : (gst_default_hsn() !== '' && gst_default_rate() !== null ? 'Tax invoices with HSN ' . gst_default_hsn() . ' and ' . gst_default_rate() . '% GST.' : 'GSTIN saved, but no usual HSN code and rate: invoices stay plain until you add them.'), 'Ask your CA for the HSN code and rate, then enter them under Invoice details.', 'admin/settings/website-settings.php', 'Website settings'),
         $C($biz['gstin'] !== '' ? 'ok' : 'info', 'GSTIN', $biz['gstin'] ?: 'Not set — needed on invoices once you are GST-registered (required for most online sellers).', '', 'admin/settings/website-settings.php', 'Website settings'),
         $C(whatsapp_configured() ? 'ok' : 'warn', 'WhatsApp number', whatsapp_configured() ? 'WhatsApp help buttons are live.' : 'Placeholder number — WhatsApp buttons are hidden.', '', 'admin/settings/website-settings.php', 'Website settings'),
         $C('ok', 'Policy pages', 'Privacy, Terms, Cancellation & Returns, Shipping, Contact, About and FAQ are published and fill in your details automatically.', 'Read them once and adjust anything that doesn\'t match how you work. (They are a strong template, not legal advice.)', 'legal/privacy-policy.php', 'Open'),
@@ -201,6 +227,7 @@ $sections = [
     'Catalogue & data' => [
         $C($demoCount ? 'bad' : 'ok', 'Demo sarees removed', $demoCount ? "{$demoCount} demo sarees (SKU DEMO-…) are still live on the store." : 'No demo sarees are showing.', $demoCount ? 'Add your own sarees, then use "Remove demo sarees" below.' : ''),
         $C($noPhoto ? 'warn' : 'ok', 'Every saree has a photo', $noPhoto ? "{$noPhoto} live saree" . ($noPhoto === 1 ? ' has' : 's have') . ' no photo (they show a placeholder).' : 'All live sarees have photos.', '', 'admin/products/manage-products.php', 'Products'),
+        $C($lostPhotos ? 'bad' : 'ok', 'Photo files are on the server', $lostPhotos ? count($lostPhotos) . ' saree(s) point to photo files that are missing: ' . implode(', ', array_slice($lostPhotos, 0, 5)) : 'Every product photo is in place.', 'Upload those photos again on the saree\'s edit page, or copy the assets/uploads folder to this server.', 'admin/products/manage-products.php', 'Products'),
         $C($oddPrice ? 'warn' : 'ok', 'Prices look sensible', $oddPrice ? 'Check: ' . implode(', ', array_map(fn($p) => $p['name'] . ' (' . money($p['selling_price']) . ')', $oddPrice)) : 'No unusual prices found.', '', 'admin/products/manage-products.php', 'Products'),
         $C($catNoPhoto ? 'warn' : 'ok', 'Category photos', $catNoPhoto ? "{$catNoPhoto} categor" . ($catNoPhoto === 1 ? 'y uses' : 'ies use') . ' a demo or empty photo on the homepage.' : 'All categories have their own photo.', '', 'admin/categories/manage-categories.php', 'Categories'),
         $C($orderCount ? 'warn' : 'ok', 'Test orders cleared', $orderCount ? "{$orderCount} order" . ($orderCount === 1 ? '' : 's') . ' in the system. If these were tests, delete them before launch so reports start clean.' : 'No orders yet — a clean start.'),
@@ -305,10 +332,10 @@ $ic = ['ok' => 'check', 'warn' => 'alert', 'bad' => 'x', 'info' => 'sparkle'];
             <ol class="sc-steps">
                 <li>Buy a domain and hosting with PHP 8.1+, MySQL and free SSL.</li>
                 <li>Upload this folder (without <code>.claude</code> / <code>.vscode</code>), create the database and import a backup.</li>
-                <li>Put the hosting database details in <code>config/db.php</code>.</li>
-                <li>Fill in Gmail (<code>config/mail-config.php</code>) and Razorpay (<code>config/razorpay-config.php</code>).</li>
+                <li>Put the hosting database details in <code>config/db.local.php</code> (server only).</li>
+                <li>Open the admin panel, press <b>Update database</b> if asked, then set up email in <b>Settings → Email</b> and Razorpay keys in <code>config/razorpay-config.local.php</code>.</li>
                 <li>Open this page on the live site and clear every red item.</li>
-                <li>Place one real order yourself (COD and online), then cancel it.</li>
+                <li>Place one real online order yourself, check the emails arrive, then cancel it (the money comes back by itself).</li>
                 <li>Delete the test orders and demo sarees, then press <b>Mark the store as live</b> — the delete tools lock so real orders stay safe.</li>
             </ol>
         </section>

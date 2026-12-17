@@ -58,7 +58,7 @@ $onlinePay    = razorpay_ready();
     <div class="lx-footer-watermark" aria-hidden="true">AngResham</div>
     <div class="container">
         <div class="footer-top">
-            <a class="brand" href="<?= admin_setup_open() ? url('admin/setup.php') : url('') ?>"><span class="mark">Ang<span class="accent">Resham</span></span></a>
+            <a class="brand" href="<?= admin_setup_open() && APP_ENV !== 'production' ? url('admin/setup.php') : url('') ?>"><span class="mark">Ang<span class="accent">Resham</span></span></a>
             <?php if ($socials || whatsapp_configured()): ?>
                 <div class="ft-social">
                     <?php if (whatsapp_configured()): // the help number from Admin → Settings → Website ?>
@@ -86,9 +86,9 @@ $onlinePay    = razorpay_ready();
                 <div class="footer-col-body">
                     <a href="<?= url('products/') ?>">All Sarees</a>
                     <a href="<?= url('products/?sort=latest') ?>">New Arrivals</a>
-                    <a href="<?= url('products/?category=silk-sarees') ?>">Silk Sarees</a>
-                    <a href="<?= url('products/?category=banarasi-sarees') ?>">Banarasi</a>
-                    <a href="<?= url('products/?category=wedding-sarees') ?>">Wedding</a>
+                    <a href="<?= url(shop_path('silk-sarees', 'silk')) ?>">Silk Sarees</a>
+                    <a href="<?= url(shop_path('banarasi-sarees', 'banarasi')) ?>">Banarasi</a>
+                    <a href="<?= url(shop_path('wedding-sarees', 'wedding')) ?>">Wedding</a>
                 </div>
             </div>
             <div class="footer-col">

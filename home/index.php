@@ -133,7 +133,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <a href="<?= e($hlink) ?>" class="btn btn-primary btn-lux" data-magnetic>Shop Now
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
                         </a>
-                        <a href="<?= url('products/?category=wedding-sarees') ?>" class="hero-link">The Wedding Edit</a>
+                        <a href="<?= url(shop_path('wedding-sarees', 'wedding')) ?>" class="hero-link">The Wedding Edit</a>
                     </div>
                 </div>
             </div>
@@ -327,8 +327,8 @@ require_once __DIR__ . '/../includes/header.php';
                 <li><span>✦</span> Help choosing on WhatsApp or by email</li>
             </ul>
             <div class="bridal-ctas">
-                <a class="btn btn-gold btn-lux" href="<?= url('products/?category=wedding-sarees') ?>" data-magnetic>Explore the Wedding Edit</a>
-                <a class="hero-link bridal-link" href="<?= url('products/?category=banarasi-sarees') ?>">Banarasi collection</a>
+                <a class="btn btn-gold btn-lux" href="<?= url(shop_path('wedding-sarees', 'wedding')) ?>" data-magnetic>Explore the Wedding Edit</a>
+                <a class="hero-link bridal-link" href="<?= url(shop_path('banarasi-sarees', 'banarasi')) ?>">Banarasi collection</a>
             </div>
         </div>
         <div class="bridal-art">

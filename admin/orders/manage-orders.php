@@ -48,7 +48,7 @@ $shipBadge = fn($s) => ['delivered'=>'ok','in_transit'=>'info','out_for_delivery
 
 /** The one obvious next action for an order: [label, bulk action, hint] or null. */
 function order_next_step(array $o): ?array {
-    $paid = $o['gateway'] === 'cod' || $o['payment_status'] === 'paid';
+    $paid = $o['gateway'] === 'cod' || order_paid($o);
     switch ($o['order_status']) {
         case 'confirmed':  return ['Mark packed', 'processing', 'Pack it, then print the slip'];
         case 'processing': return $o['shipment_status'] ? ['Mark shipped', 'shipped', 'Handed to the courier'] : ['Create shipment', 'ship', 'Book the courier / add tracking'];

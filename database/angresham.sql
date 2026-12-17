@@ -1,6 +1,10 @@
 -- =====================================================
 --  AngResham — Premium Saree E-commerce
 --  Database Schema (MySQL / InnoDB / utf8mb4)
+--
+--  !!  FOR A NEW, EMPTY DATABASE ONLY  !!
+--  This file DELETES every table first. Never run it on the live store: all orders, customers and
+--  payments would be gone. To update an existing store use Admin → Launch checklist → "Update database".
 -- =====================================================
 
 CREATE DATABASE IF NOT EXISTS angresham_db
@@ -22,6 +26,9 @@ DROP TABLE IF EXISTS admin_users;
 DROP TABLE IF EXISTS refund_requests;
 DROP TABLE IF EXISTS tracking_events;
 DROP TABLE IF EXISTS shipments;
+DROP TABLE IF EXISTS payment_refunds;
+DROP TABLE IF EXISTS invoice_counters;
+DROP TABLE IF EXISTS schema_migrations;
 DROP TABLE IF EXISTS payments;
 DROP TABLE IF EXISTS order_items;
 DROP TABLE IF EXISTS orders;
@@ -93,6 +100,8 @@ CREATE TABLE products (
     care_instructions VARCHAR(255) NULL,
     mrp DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     selling_price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    hsn_code VARCHAR(8) NULL,
+    gst_rate DECIMAL(5,2) NULL,
     stock_quantity INT NOT NULL DEFAULT 0,
     status ENUM('draft', 'active', 'inactive', 'out_of_stock') DEFAULT 'draft',
     is_featured TINYINT(1) DEFAULT 0,
@@ -197,6 +206,8 @@ CREATE TABLE coupons (
     max_discount_amount DECIMAL(10,2) NULL,
     usage_limit INT NULL,
     used_count INT DEFAULT 0,
+    per_user_limit INT UNSIGNED NULL,
+    first_order_only TINYINT(1) NOT NULL DEFAULT 0,
     starts_at DATETIME NULL,
     ends_at DATETIME NULL,
     status ENUM('active', 'inactive', 'expired') DEFAULT 'active',
@@ -246,8 +257,12 @@ CREATE TABLE orders (
     placed_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     cancelled_at DATETIME NULL,
     delivered_at DATETIME NULL,
+    invoice_number VARCHAR(30) NULL,
+    invoice_date DATETIME NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_orders_invoice (invoice_number),
+    KEY idx_orders_placed (placed_at),
     CONSTRAINT fk_orders_user
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT,
     CONSTRAINT fk_orders_address
@@ -270,13 +285,15 @@ CREATE TABLE order_items (
     mrp DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     selling_price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     total_price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    hsn_code VARCHAR(8) NULL,
+    gst_rate DECIMAL(5,2) NULL,
     item_status ENUM(
         'pending','confirmed','shipped','delivered','cancelled','returned','refunded'
     ) DEFAULT 'pending',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_order_items_order
-        FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+        FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE RESTRICT,
     CONSTRAINT fk_order_items_product
         FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
@@ -300,8 +317,27 @@ CREATE TABLE payments (
     refund_id VARCHAR(150) NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_payments_rzp_order (razorpay_order_id),
+    KEY idx_payments_rzp_payment (razorpay_payment_id),
     CONSTRAINT fk_payments_order
-        FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+        FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+-- Each refund, so several partial refunds on one payment add up and none is counted twice
+CREATE TABLE payment_refunds (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    payment_id BIGINT UNSIGNED NOT NULL,
+    refund_id VARCHAR(150) NOT NULL UNIQUE,
+    amount DECIMAL(10,2) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_payment_refunds_payment (payment_id),
+    CONSTRAINT fk_payment_refunds_payment FOREIGN KEY (payment_id) REFERENCES payments(id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+-- One continuous invoice series per financial year
+CREATE TABLE invoice_counters (
+    fy CHAR(7) NOT NULL PRIMARY KEY,
+    last_no INT UNSIGNED NOT NULL DEFAULT 0
 ) ENGINE=InnoDB;
 
 -- =========================
@@ -325,8 +361,9 @@ CREATE TABLE shipments (
     ) DEFAULT 'pending',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_shipments_awb (awb_code),
     CONSTRAINT fk_shipments_order
-        FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+        FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
 -- =========================
@@ -362,8 +399,9 @@ CREATE TABLE refund_requests (
     processed_at DATETIME NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY idx_refund_requests_status (status),
     CONSTRAINT fk_refund_requests_order
-        FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+        FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE RESTRICT,
     CONSTRAINT fk_refund_requests_user
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     CONSTRAINT fk_refund_requests_payment
@@ -531,12 +569,9 @@ CREATE INDEX idx_cart_user ON cart(user_id);
 CREATE INDEX idx_wishlist_user ON wishlist(user_id);
 
 -- =========================
--- SAMPLE ADMIN USER  (Password: admin123)
+-- ADMIN USER: none is created here on purpose (a known password could be used by anyone).
+-- Open /admin/ on the new site: it leads to the one-time setup page where you choose your own.
 -- =========================
-INSERT INTO admin_users (full_name, email, phone, password_hash, role, status) VALUES
-('AngResham Admin', 'admin@angresham.com', '9999999999',
- '$2y$12$REb6eXn03UxzBDDccZkgtOJTD.TrZiO3NfPqwSrzHeyEDnWpiQQSO',
- 'super_admin', 'active');
 
 -- =========================
 -- SAMPLE CATEGORIES

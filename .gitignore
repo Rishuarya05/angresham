@@ -15,6 +15,10 @@ assets/uploads/*/*
 # Private notes with passwords (never commit them)
 docs/*PRIVATE*
 
+# Security audits list weaknesses: keep them out of the public repo
+*AUDIT*.md
+*audit*.md
+
 # Local editor / assistant settings
 .claude/
 .vscode/

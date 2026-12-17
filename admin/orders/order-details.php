@@ -26,13 +26,14 @@ if (!$order) {
 }
 
 $items = db()->prepare("SELECT * FROM order_items WHERE order_id = ?"); $items->execute([$id]); $items = $items->fetchAll();
-$payment = db()->prepare("SELECT * FROM payments WHERE order_id = ? ORDER BY id DESC LIMIT 1"); $payment->execute([$id]); $payment = $payment->fetch();
+$payment = order_main_payment($id);
+$refundLeft = $payment && $payment['payment_gateway'] === 'razorpay' && !empty($payment['razorpay_payment_id']) ? payment_refundable($payment) : 0.0;
 $shipment = db()->prepare("SELECT * FROM shipments WHERE order_id = ? ORDER BY id DESC LIMIT 1"); $shipment->execute([$id]); $shipment = $shipment->fetch();
 $refund = db()->prepare("SELECT * FROM refund_requests WHERE order_id = ? ORDER BY id DESC LIMIT 1"); $refund->execute([$id]); $refund = $refund->fetch();
 [$osLabel, $osClass] = order_status_label($order['order_status']);
 $isCod   = ($payment['payment_gateway'] ?? '') === 'cod';
 $final   = in_array($order['order_status'], ORDER_FINAL_STATUSES, true);
-$canShip = !$final && ($isCod || $order['payment_status'] === 'paid');
+$canShip = !$final && ($isCod || order_paid($order));
 $statusOptions = ['pending' => 'Pending', 'confirmed' => 'Confirmed', 'processing' => 'Packed', 'shipped' => 'Shipped', 'delivered' => 'Delivered', 'cancelled' => 'Cancelled', 'returned' => 'Returned'];
 $payBadge = ['paid' => 'ok', 'unpaid' => 'warn', 'failed' => 'bad', 'refunded' => 'muted', 'partial_refund' => 'muted'][$order['payment_status']] ?? 'muted';
 $custWa = substr(preg_replace('/\D/', '', (string)($order['ship_phone'] ?: $order['customer_phone'])), -10);
@@ -196,8 +197,12 @@ require_once ROOT_PATH . '/includes/admin-header.php';
             <?php if ($refund): [$rl, $rc] = return_status_label($refund['status']); ?>
                 <p class="hint">Refund: <span class="badge <?= $rc ?>"><?= e($rl) ?></span> <?= money($refund['refund_amount']) ?> · <a href="<?= url('admin/returns/index.php?filter=all') ?>">Returns &amp; Refunds →</a></p>
             <?php endif; ?>
-            <?php if ($payment && $payment['status'] === 'captured' && $order['payment_status'] === 'paid' && !$isCod): ?>
-                <button class="btn btn-outline btn-sm" id="refundBtn" data-order="<?= $id ?>" style="margin-top:10px;">Refund via Razorpay</button>
+            <?php if ($refundLeft > 0): ?>
+                <div class="refund-row">
+                    <label>₹ <input type="number" id="refundAmt" min="1" max="<?= e((string)$refundLeft) ?>" step="0.01" value="<?= e(rtrim(rtrim(number_format($refundLeft, 2, '.', ''), '0'), '.')) ?>" aria-label="Refund amount"></label>
+                    <button class="btn btn-outline btn-sm" id="refundBtn" data-order="<?= $id ?>">Refund via Razorpay</button>
+                </div>
+                <p class="hint"><?= $order['payment_status'] === 'partial_refund' ? e(money_exact($refundLeft)) . ' of this payment is left to refund.' : 'Change the amount to refund only a part.' ?></p>
             <?php endif; ?>
         </div>
 
@@ -229,14 +234,15 @@ document.addEventListener('DOMContentLoaded', function () {
             (ask ? AGAdmin.confirm(ask, true) : Promise.resolve(true)).then(function (ok) {
                 if (!ok) return;
                 btn.disabled = true; btn.textContent = busy;
-                AGAdmin.post(url, { order_id: btn.getAttribute('data-order') })
+                var amt = btn.id === 'refundBtn' && document.getElementById('refundAmt');
+                AGAdmin.post(url, amt ? { order_id: btn.getAttribute('data-order'), amount: amt.value } : { order_id: btn.getAttribute('data-order') })
                     .then(function (r) { AGAdmin.toast(r.success ? okMsg : (r.message || 'Something went wrong'), r.success ? '' : 'bad'); if (r.success) setTimeout(function () { location.reload(); }, 900); else { btn.disabled = false; btn.textContent = idle; } })
                     .catch(function () { AGAdmin.toast('Network error', 'bad'); btn.disabled = false; btn.textContent = idle; });
             });
         });
     }
     wire(document.getElementById('createShipmentBtn'), '/shipment/create-shipment.php', 'Shipment created.', 'Creating…', 'Create shipment');
-    wire(document.getElementById('refundBtn'), '/payment/refund.php', 'Refund initiated.', 'Processing…', 'Refund via Razorpay', 'Refund the full amount to the customer\'s original payment method?');
+    wire(document.getElementById('refundBtn'), '/payment/refund.php', 'Refund initiated.', 'Processing…', 'Refund via Razorpay', 'Send this amount back to the customer\'s original payment method?');
 });
 </script>
 <?php require_once ROOT_PATH . '/includes/admin-footer.php'; ?>

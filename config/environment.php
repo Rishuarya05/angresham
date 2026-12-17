@@ -9,8 +9,13 @@
  *  'force_https' => true    on the live site every http:// request is redirected to https://.
  *                           Your hosting must have an SSL certificate (most give a free one — "AutoSSL" / Let's Encrypt).
  *                           Set to false ONLY for a short test before SSL is installed.
+ *
+ *  'site_url' => ''         the live site's fixed address, e.g. 'https://www.angresham.com', used in emails,
+ *                           Google links and the sitemap. Leave '' to use Admin → Settings → Website → Website
+ *                           address (it fills itself in when an admin first opens the panel on the real domain).
  */
 return [
     'mode'        => 'auto',
     'force_https' => true,
+    'site_url'    => '',
 ];

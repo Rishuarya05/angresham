@@ -19,7 +19,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($mail !== '' && !filter_var($mail, FILTER_VALIDATE_EMAIL)) { $warn[] = 'That support email doesn\'t look right — it was not changed.'; }
     else { set_setting('support_email', $mail, 'text', 'contact'); }
     set_setting('business_address', trim($_POST['business_address'] ?? ''), 'text', 'invoice');
-    set_setting('gstin', strtoupper(trim($_POST['gstin'] ?? '')), 'text', 'invoice');
+    $gst = strtoupper(preg_replace('/\s+/', '', (string)($_POST['gstin'] ?? '')));
+    if ($gst !== '' && !gstin_valid($gst)) { $warn[] = 'That GSTIN doesn\'t look right (15 characters, like 10ABCDE1234F1Z5) — it was not changed.'; }
+    else { set_setting('gstin', $gst, 'text', 'invoice'); }
+    $hsn = preg_replace('/\D/', '', (string)($_POST['gst_default_hsn'] ?? ''));
+    if ($hsn !== '' && (strlen($hsn) < 4 || strlen($hsn) > 8)) { $warn[] = 'An HSN code has 4 to 8 digits — it was not changed.'; }
+    else { set_setting('gst_default_hsn', $hsn, 'text', 'invoice'); }
+    $rate = trim((string)($_POST['gst_default_rate'] ?? ''));
+    if ($rate !== '' && (!is_numeric($rate) || (float)$rate < 0 || (float)$rate > 40)) { $warn[] = 'The GST rate must be a percentage between 0 and 40 — it was not changed.'; }
+    else { set_setting('gst_default_rate', $rate === '' ? '' : (string)(float)$rate, 'text', 'invoice'); }
+    set_setting('return_address', trim((string)($_POST['return_address'] ?? '')), 'text', 'legal');
+    set_setting('country_of_origin', trim(mb_substr((string)($_POST['country_of_origin'] ?? ''), 0, 60)), 'text', 'legal');
+    $su = trim((string)($_POST['site_url'] ?? ''));
+    $so = $su === '' ? '' : clean_origin(preg_match('#^https?://#i', $su) ? $su : 'https://' . $su);
+    if ($su !== '' && $so === '') { $warn[] = 'That website address doesn\'t look right — it was not changed.'; }
+    else { set_setting('site_url', $so, 'text', 'general'); }
     // Business identity shown on Contact, Terms and Privacy (required for Indian e-commerce + Razorpay activation)
     set_setting('legal_business_name', trim($_POST['legal_business_name'] ?? ''), 'text', 'legal');
     $bp = preg_replace('/[^\d+ ]/', '', (string)($_POST['business_phone'] ?? ''));
@@ -56,6 +70,8 @@ $waSet = whatsapp_configured();
             <div class="form-field"><label>Support email</label><input type="email" name="support_email" value="<?= e(get_setting('support_email', '')) ?>"><small class="hint">Footer, Contact page, invoices and the reply-to on store emails.</small></div>
             <div class="form-field"><label>WhatsApp number</label><input name="whatsapp_number" inputmode="numeric" value="<?= e(get_setting('whatsapp_number', '')) ?>" placeholder="10-digit mobile number">
                 <small class="hint"><?= $waSet ? 'WhatsApp buttons are live on the store.' : 'WhatsApp buttons stay hidden until a real number is saved.' ?></small></div>
+            <div class="form-field"><label>Website address</label><input name="site_url" value="<?= e(get_setting('site_url', '')) ?>" placeholder="https://www.yourdomain.com" inputmode="url">
+                <small class="hint">Your real domain. Links in emails (password reset, orders) and on Google always use it. On the live site it fills itself in.</small></div>
         </div>
     </div>
 
@@ -67,13 +83,17 @@ $waSet = whatsapp_configured();
             <div class="form-field"><label>Grievance officer — name</label><input name="grievance_officer" value="<?= e(get_setting('grievance_officer', '')) ?>" placeholder="Usually the owner"><small class="hint">Customers can escalate complaints to this person.</small></div>
             <div class="form-field"><label>Grievance officer — email</label><input type="email" name="grievance_email" value="<?= e(get_setting('grievance_email', '')) ?>" placeholder="Defaults to the support email"></div>
             <div class="form-field"><label>City for legal matters</label><input name="jurisdiction_city" value="<?= e(get_setting('jurisdiction_city', '')) ?>" placeholder="e.g. Varanasi"><small class="hint">Courts of this city handle disputes (Terms &amp; Conditions).</small></div>
+            <div class="form-field"><label>Country of origin of the sarees</label><input name="country_of_origin" value="<?= e(get_setting('country_of_origin', 'India')) ?>" placeholder="India"><small class="hint">Shown on every product page (required by law).</small></div>
+            <div class="form-field full"><label>Address for returns</label><textarea name="return_address" rows="3"><?= e(return_address()) ?></textarea><small class="hint">Shown in the Cancellation, Return &amp; Refund Policy.</small></div>
         </div>
     </div>
 
     <div class="panel">
         <div class="panel-head"><h3>Invoice details</h3></div>
         <div class="form-grid">
-            <div class="form-field"><label>GSTIN</label><input name="gstin" value="<?= e(get_setting('gstin', '')) ?>" placeholder="Optional" maxlength="15"></div>
+            <div class="form-field"><label>GSTIN</label><input name="gstin" value="<?= e(get_setting('gstin', '')) ?>" placeholder="Optional" maxlength="15"><small class="hint">With a GSTIN, an HSN code and a rate, invoices become GST tax invoices with CGST/SGST or IGST. Confirm the code and rate with your CA.</small></div>
+            <div class="form-field"><label>Usual HSN code</label><input name="gst_default_hsn" value="<?= e(get_setting('gst_default_hsn', '')) ?>" placeholder="e.g. 5007 for silk" inputmode="numeric" maxlength="8"><small class="hint">Used for every saree that has no code of its own.</small></div>
+            <div class="form-field"><label>Usual GST rate (%)</label><input name="gst_default_rate" value="<?= e(get_setting('gst_default_rate', '')) ?>" placeholder="Ask your CA" inputmode="decimal" maxlength="5"><small class="hint">Already included in your prices; customers don't pay extra.</small></div>
             <div class="form-field full"><label>Business address</label><textarea name="business_address" rows="3" placeholder="Registered / shop address printed on invoices"><?= e(get_setting('business_address', '')) ?></textarea></div>
         </div>
     </div>

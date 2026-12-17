@@ -27,12 +27,12 @@ function admin_change_order_status(int $orderId, string $status, bool $emailCust
     if (in_array($prev, ORDER_FINAL_STATUSES, true)) {
         return [false, 'Order ' . $order['order_number'] . ' is ' . strtolower(order_status_label($prev)[0]) . ' — that\'s final, so its status can\'t be changed.'];
     }
-    if (in_array($status, ['processing', 'shipped', 'delivered'], true) && $order['gateway'] !== 'cod' && $order['payment_status'] !== 'paid') {
+    if (in_array($status, ['processing', 'shipped', 'delivered'], true) && $order['gateway'] !== 'cod' && !order_paid($order)) {
         return [false, 'Order ' . $order['order_number'] . ' hasn\'t been paid online yet, so it can\'t be packed, shipped or delivered.'];
     }
 
     $heldStock  = order_holds_stock($orderId);
-    $paidOnline = $order['payment_status'] === 'paid' && $order['gateway'] !== 'cod';
+    $paidOnline = order_paid($order) && $order['gateway'] !== 'cod';
     db()->beginTransaction();
     try {
         $extra = '';
@@ -50,11 +50,10 @@ function admin_change_order_status(int $orderId, string $status, bool $emailCust
             $has = db()->prepare("SELECT 1 FROM refund_requests WHERE order_id = ? AND status IN ('requested','approved','processing') LIMIT 1");
             $has->execute([$orderId]);
             if (!$has->fetchColumn()) {
-                $pay = db()->prepare("SELECT id FROM payments WHERE order_id = ? ORDER BY id DESC LIMIT 1");
-                $pay->execute([$orderId]);
+                $pay = order_main_payment($orderId);
                 db()->prepare("INSERT INTO refund_requests (order_id, user_id, payment_id, reason, refund_amount, status, requested_at) VALUES (?, ?, ?, ?, ?, 'approved', NOW())")
-                    ->execute([$orderId, (int)$order['user_id'], $pay->fetchColumn() ?: null,
-                               $status === 'returned' ? 'Parcel returned to store' : ($actor === 'customer' ? 'Cancelled by customer' : 'Order cancelled by store'), $order['total_amount']]);
+                    ->execute([$orderId, (int)$order['user_id'], $pay ? (int)$pay['id'] : null,
+                               $status === 'returned' ? 'Parcel returned to store' : ($actor === 'customer' ? 'Cancelled by customer' : 'Order cancelled by store'), order_refund_due($order)]);
             }
         }
         db()->commit();

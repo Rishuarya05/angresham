@@ -27,6 +27,7 @@ AddDefaultCharset UTF-8
     # site folder needs no changes here.
     RewriteRule ^robots\.txt$ robots.php [L]
     RewriteRule ^sitemap\.xml$ sitemap.php [L]
+    RewriteRule ^llms\.txt$ llms.php [L]
     # Unknown pages (not static assets) → 404.php
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d

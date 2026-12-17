@@ -28,7 +28,7 @@ if ($order['order_status'] !== 'delivered' || !$deliveredTs || time() > $deliver
 } elseif (!in_array($reason, return_reasons(), true)) {
     $_SESSION['flash'] = 'Please choose a reason for the return.';
 } else {
-    $pay = db()->prepare("SELECT id FROM payments WHERE order_id = ? ORDER BY id DESC LIMIT 1");
+    $pay = db()->prepare("SELECT id FROM payments WHERE order_id = ? ORDER BY (status = 'captured') DESC, id DESC LIMIT 1");
     $pay->execute([$orderId]);
     db()->beginTransaction();
     db()->prepare(

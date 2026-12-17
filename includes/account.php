@@ -67,30 +67,31 @@ function token_recently_sent(int $userId, string $purpose, int $seconds = 60): b
 }
 
 /* ---------------------------------------------------------------------------
- * Login throttling (per browser session + email)
+ * Login throttling, kept on the server (clearing cookies doesn't reset it), per 15 minutes:
+ * 5 misses for one email from one connection, 40 from one connection, 30 for one email from anywhere.
  * ------------------------------------------------------------------------- */
 
 function login_locked(string $email): int {
-    $rec = $_SESSION['login_fail'][normalize_email($email)] ?? null;
-    if (!$rec || $rec['n'] < 5) { return 0; }
-    $wait = ($rec['t'] + 900) - time();
-    if ($wait <= 0) { unset($_SESSION['login_fail'][normalize_email($email)]); return 0; }
-    return $wait;
+    $k = normalize_email($email);
+    return max(
+        rate_limit_wait('login', $k . '|' . client_ip(), 5, 900),
+        rate_limit_wait('login-ip', client_ip(), 40, 900),
+        rate_limit_wait('login-email', $k, 30, 900)
+    );
 }
 
 function login_failed(string $email): void {
-    $k   = normalize_email($email);
-    $rec = $_SESSION['login_fail'][$k] ?? ['n' => 0, 't' => time()];
-    if (time() - $rec['t'] > 900) { $rec = ['n' => 0, 't' => time()]; }
-    $rec['n']++;
-    $_SESSION['login_fail'][$k] = $rec;
+    $k = normalize_email($email);
+    rate_limit_hit('login', $k . '|' . client_ip(), 5, 900);
+    rate_limit_hit('login-ip', client_ip(), 40, 900);
+    rate_limit_hit('login-email', $k, 30, 900);
     usleep(400000); // slow down guessing
 }
 
 function login_user(array $user): void {
     session_regenerate_id(true);
     $_SESSION['user_id'] = (int)$user['id'];
-    unset($_SESSION['login_fail']);
+    if (!empty($user['email'])) { rate_limit_clear('login', normalize_email((string)$user['email']) . '|' . client_ip()); }
     db()->prepare("UPDATE users SET last_login_at = NOW() WHERE id = ?")->execute([$user['id']]);
 }
 

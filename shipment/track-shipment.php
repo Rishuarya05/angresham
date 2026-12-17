@@ -1,5 +1,8 @@
 <?php
-/** AngResham — Refresh + return shipment tracking for an order. */
+/**
+ * AngResham — Refresh + return shipment tracking for an order. Only for an admin, the customer who placed the
+ * order, or someone who knows the order number AND its phone number (like Track Order).
+ */
 require_once __DIR__ . '/../config/config.php';
 require_once ROOT_PATH . '/includes/shiprocket.php';
 
@@ -11,7 +14,14 @@ if ($orderId <= 0 && $orderNum !== '') {
     $s->execute([$orderNum]);
     $orderId = (int)$s->fetchColumn();
 }
-if ($orderId <= 0) { json_out(['success' => false, 'message' => 'Order not found.'], 404); }
+$os = db()->prepare("SELECT o.*, a.phone FROM orders o LEFT JOIN addresses a ON a.id = o.address_id WHERE o.id = ?");
+$os->execute([$orderId]);
+$trOrder = $os->fetch();
+$trPhone = substr(preg_replace('/\D/', '', (string)($_POST['phone'] ?? $_GET['phone'] ?? '')), -10);
+$mayTrack = $trOrder && (is_admin() || can_view_order($trOrder)
+    || ($orderNum !== '' && $orderNum === $trOrder['order_number'] && strlen($trPhone) === 10 && $trPhone === substr(preg_replace('/\D/', '', (string)$trOrder['phone']), -10)
+        && !rate_limit_hit('track', client_ip(), 20, 600)));
+if (!$mayTrack) { json_out(['success' => false, 'message' => 'Order not found.'], 404); }
 
 $sh = db()->prepare("SELECT * FROM shipments WHERE order_id = ? ORDER BY id DESC LIMIT 1");
 $sh->execute([$orderId]);
@@ -19,7 +29,8 @@ $shipment = $sh->fetch();
 if (!$shipment) { json_out(['success' => true, 'has_shipment' => false, 'status' => 'pending', 'events' => []]); }
 
 // Live refresh from Shiprocket when configured + AWB available (same code the scheduler uses)
-if (sr_active() && !empty($shipment['awb_code'])) {
+// (customers: at most every 15 minutes per parcel)
+if (sr_active() && !empty($shipment['awb_code']) && (is_admin() || strtotime((string)$shipment['updated_at']) < time() - 900)) {
     if (sr_sync_tracking($shipment, is_admin() ? 'admin' : 'system') !== null) {
         $sh->execute([$orderId]); $shipment = $sh->fetch();
     }

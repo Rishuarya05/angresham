@@ -49,6 +49,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['do'] ?? '') === 'store_log
                 if ($new !== '') {
                     db()->prepare("UPDATE admin_users SET password_hash = ? WHERE id = ?")->execute([password_hash($new, PASSWORD_DEFAULT), (int)$row['id']]);
                     session_regenerate_id(true);
+                    // this browser stays signed in (others are signed out), and the one-time setup page closes for good
+                    $h = db()->prepare("SELECT password_hash FROM admin_users WHERE id = ?");
+                    $h->execute([(int)$row['id']]);
+                    $_SESSION['admin_mark'] = admin_session_mark((string)$h->fetchColumn());
+                    if (admin_setup_open()) { set_setting('admin_setup_done', date('Y-m-d H:i:s'), 'text', 'security'); }
                 }
                 redirect('admin/settings/account.php?saved=' . ($new !== '' ? 'pw' : '1'));
             }

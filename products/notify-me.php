@@ -5,7 +5,8 @@ require_once __DIR__ . '/../config/config.php';
 $productId = (int)($_POST['product_id'] ?? 0);
 $back = 'products/product-details.php?id=' . $productId . '#notify';
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !verify_csrf($_POST['csrf'] ?? '')) { redirect($back); }
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || $productId <= 0) { redirect('products/'); }     // opened directly, not from a saree
+if (!verify_csrf($_POST['csrf'] ?? '')) { redirect($back); }
 
 $email = normalize_email((string)($_POST['email'] ?? ''));
 $exists = db()->prepare("SELECT 1 FROM products WHERE id = ? LIMIT 1");
@@ -13,6 +14,10 @@ $exists->execute([$productId]);
 
 if (!$exists->fetchColumn()) {
     redirect('products/');
+} elseif (trim((string)($_POST['website'] ?? '')) !== '') {
+    $_SESSION['alert_flash'] = ['ok', 'Done! We\'ll email you as soon as it\'s back.'];     // bot filled the hidden field: store nothing
+} elseif ($wait = rate_limit_hit('notify', client_ip(), 20, 3600)) {
+    $_SESSION['alert_flash'] = ['bad', 'Too many requests from this connection. Please try again in ' . wait_text($wait) . '.'];
 } elseif ($ep = email_problem($email)) {
     $_SESSION['alert_flash'] = ['bad', $ep];
 } else {

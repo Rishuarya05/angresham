@@ -32,6 +32,21 @@ $ph_corner  = '<path d="M8 52c22 0 38-16 38-38M18 62c30 0 50-20 50-50M6 82c44 0 
     <svg class="lx-phero-corner tl" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><?= $ph_corner ?></svg>
     <svg class="lx-phero-corner tr" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><?= $ph_corner ?></svg>
 
+    <?php
+    if (empty($page_noindex) && http_response_code() !== 404) {        // the same trail for search engines
+        $ph_list = [['@type' => 'ListItem', 'position' => 1, 'name' => 'Home', 'item' => abs_url('')]];
+        foreach ($ph_crumbs as $ph_label => $ph_href) {
+            $ph_item = ['@type' => 'ListItem', 'position' => count($ph_list) + 1, 'name' => html_entity_decode((string)$ph_label, ENT_QUOTES, 'UTF-8')];
+            if ($ph_href) { $ph_item['item'] = preg_match('#^https?://#', (string)$ph_href) ? $ph_href : site_origin() . $ph_href; }
+            $ph_list[] = $ph_item;
+        }
+        if (count($ph_list) > 1) {
+            echo '<script type="application/ld+json">' . json_encode(['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => $ph_list],
+                JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>';
+        }
+        unset($ph_list, $ph_item, $ph_label, $ph_href);
+    }
+    ?>
     <div class="container lx-phero-inner">
         <nav class="lx-crumbs" aria-label="Breadcrumb">
             <a href="<?= url('') ?>">Home</a>

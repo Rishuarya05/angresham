@@ -44,8 +44,8 @@ $badge = ['captured'=>'ok','failed'=>'bad','refunded'=>'muted','pending'=>'warn'
     <div class="panel-head"><h3>Actions</h3></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;">
         <a class="btn btn-outline btn-sm" href="<?= url('admin/orders/order-details.php?id='.(int)$p['order_id']) ?>">View Order</a>
-        <?php if ($p['status'] === 'captured'): ?>
-            <button class="btn btn-outline btn-sm" id="refundBtn" data-order="<?= (int)$p['order_id'] ?>">Initiate Refund</button>
+        <?php if ($p['payment_gateway'] === 'razorpay' && payment_refundable($p) > 0): ?>
+            <button class="btn btn-outline btn-sm" id="refundBtn" data-order="<?= (int)$p['order_id'] ?>">Refund <?= e(money_exact(payment_refundable($p))) ?></button>
         <?php endif; ?>
     </div>
     <p style="color:var(--muted);font-size:12.5px;margin-top:10px;">Verify payment status is reconciled automatically via the Razorpay webhook (payment.captured / refund.processed).</p>

@@ -1,7 +1,8 @@
 <?php
 /**
- * AngResham — ONE-TIME admin setup (opened from the footer's "AngResham" link).
- * Works without a password until someone completes it once: that person chooses the admin
+ * AngResham — ONE-TIME admin setup (opened from the footer's "AngResham" link on a local copy, or /admin/ on a new site).
+ * On a live server it asks for the code in logs/admin-setup-code.log, so only someone who can open the hosting
+ * files can use it. Works until someone completes it once: that person chooses the admin
  * email + password, is signed in, and the page closes for good (setting `admin_setup_done`).
  * From then on admins sign in from the store's Login page (profile/login.php) or admin/login.php.
  */
@@ -10,6 +11,19 @@ require_once ROOT_PATH . '/includes/auth.php';
 
 if (!admin_setup_open()) {
     redirect('profile/login.php');   // already set up — use the normal login
+}
+
+// Live server: prove access to the hosting files with a one-time code
+$codeFile = ROOT_PATH . '/logs/admin-setup-code.log';
+$needCode = APP_ENV === 'production';
+$code     = '';
+if ($needCode) {
+    $code = is_file($codeFile) ? trim((string)@file_get_contents($codeFile)) : '';
+    if (strlen($code) < 10) {
+        $code = strtoupper(bin2hex(random_bytes(6)));
+        if (!is_dir(dirname($codeFile))) { @mkdir(dirname($codeFile), 0775, true); }
+        if (@file_put_contents($codeFile, $code) === false) { $code = ''; }
+    }
 }
 
 $error = '';
@@ -23,6 +37,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!verify_csrf($_POST['csrf'] ?? '')) {
         $error = 'This page expired — please try again.';
+    } elseif ($needCode && ($wait = rate_limit_hit('admin-setup', client_ip(), 10, 3600))) {
+        $error = 'Too many tries. Please wait ' . wait_text($wait) . '.';
+    } elseif ($needCode && ($code === '' || !hash_equals($code, strtoupper(preg_replace('/\s+/', '', (string)($_POST['setup_code'] ?? '')))))) {
+        $error = $code === '' ? 'The website can\'t write to its logs folder, so no setup code could be made. Allow writing to "logs" in your hosting file manager.'
+                              : 'That setup code is not right. Open the file logs/admin-setup-code.log in your hosting file manager and copy the code from it.';
     } elseif ($ep = email_problem($email)) {
         $error = $ep;
     } elseif (mb_strlen($pass) < 8) {
@@ -73,6 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($error === '') {
+            @unlink($codeFile);
             $cache = &settings_cache();
             $cache['admin_setup_done'] = $now;
             $cache['admin_store_login'] = '1';
@@ -131,6 +151,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <?php if ($error): ?><div class="alert bad" role="alert"><?= e($error) ?></div><?php endif; ?>
             <form method="post" novalidate>
                 <?= csrf_field() ?>
+                <?php if ($needCode): ?>
+                    <div class="form-field"><label for="sc">Setup code</label><input id="sc" name="setup_code" value="<?= e($_POST['setup_code'] ?? '') ?>" autocomplete="off" required placeholder="12 letters and numbers">
+                        <small class="hint">Proves this is your website: in your hosting file manager open <b>logs/admin-setup-code.log</b> and copy the code.</small></div>
+                <?php endif; ?>
                 <div class="form-field"><label for="nm">Your name</label><input id="nm" name="full_name" value="<?= e($name) ?>" autocomplete="name" maxlength="150"></div>
                 <div class="form-field"><label for="em">Email (your Gmail)</label><input id="em" type="email" name="email" value="<?= e($email) ?>" autocomplete="username" required autofocus placeholder="you@gmail.com"></div>
                 <div class="form-field al-pass">

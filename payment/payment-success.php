@@ -22,14 +22,14 @@ if ($order) {
     $it = db()->prepare("SELECT * FROM order_items WHERE order_id = ?");
     $it->execute([$order['id']]);
     $items = $it->fetchAll();
-    $pm = db()->prepare("SELECT * FROM payments WHERE order_id = ? ORDER BY id DESC LIMIT 1");
-    $pm->execute([$order['id']]);
-    $payment = $pm->fetch();
+    $payment = order_main_payment((int)$order['id']);
 }
 
 $isCod = $payment && $payment['payment_gateway'] === 'cod';
+$calledOff = $order && in_array($order['order_status'], ['cancelled', 'refunded'], true);
+$unpaid    = $order && !$isCod && !$calledOff && !order_paid($order);      // opened before any payment arrived
 
-$page_title = 'Order Confirmed — AngResham';
+$page_title = ($calledOff ? 'Order Cancelled' : ($unpaid ? 'Payment Pending' : 'Order Confirmed')) . ' — AngResham';
 $page_css   = [url('cart/cart.css'), url('checkout/checkout.css')];
 $active_nav = '';
 require_once __DIR__ . '/../includes/header.php';
@@ -45,6 +45,20 @@ require_once __DIR__ . '/../includes/header.php';
                     <a class="btn btn-primary" href="<?= url('orders/track-order.php') ?>">Track Order</a>
                     <a class="btn btn-outline" href="<?= url('') ?>">Continue Shopping</a>
                 </div>
+            </div>
+        <?php elseif ($calledOff || $unpaid): $gotMoney = in_array($order['payment_status'], ['paid', 'partial_refund', 'refunded'], true); ?>
+            <div class="order-result">
+                <div class="result-badge fail"><?= $unpaid ? '…' : '✕' ?></div>
+                <h1><?= $unpaid ? 'Payment not received yet' : ($gotMoney ? 'This saree was just sold' : 'Order cancelled') ?></h1>
+                <p class="lead"><?php if ($unpaid): ?>We haven't received a payment for this order. If money left your account, it is confirmed here automatically within a few minutes — or returned by your bank.
+                    <?php elseif ($gotMoney): ?>We're so sorry — another customer bought the last piece moments before your payment reached us. Your full payment of <b><?= money_exact($order['total_amount']) ?></b> is going back to your original payment method; it usually shows within 5–7 working days.
+                    <?php else: ?>This order was cancelled. You haven't been charged.<?php endif; ?></p>
+                <span class="order-num">Order <?= e($order['order_number']) ?></span>
+                <div class="result-actions">
+                    <?php if ($unpaid): ?><a class="btn btn-primary" href="<?= url('checkout/') ?>">Complete payment</a><?php endif; ?>
+                    <a class="btn btn-<?= $unpaid ? 'outline' : 'primary' ?>" href="<?= url('products/') ?>">See other sarees</a>
+                </div>
+                <p class="mt-2"><?= wa_help_link('Hello AngResham, I need help with order ' . $order['order_number'] . '.', 'Need help? Chat on WhatsApp', '', 'Need help? Contact us', '', 'color:var(--rose-gold);font-size:13.5px;') ?></p>
             </div>
         <?php else: ?>
             <div class="order-result">

@@ -10,6 +10,10 @@ if (($_POST['action'] ?? '') === 'remove') {
     json_out(['success' => true, 'removed' => true, 'message' => 'Promo code removed.']);
 }
 
+if ($wait = rate_limit_hit('coupon', client_ip(), 30, 600)) {      // codes can't be guessed endlessly
+    json_out(['success' => false, 'message' => 'Too many codes tried. Please wait ' . wait_text($wait) . '.'], 429);
+}
+
 $pairs = is_logged_in() ? db_cart_pairs() : parse_guest_cart($_POST['items'] ?? '[]');
 $cart  = compute_cart($pairs);
 if ($cart['payable'] <= 0) {

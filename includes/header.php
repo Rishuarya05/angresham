@@ -29,10 +29,9 @@ $active_nav = $active_nav ?? '';
     $ag_reqPath   = strtok($_SERVER['REQUEST_URI'] ?? '/', '?');
     $ag_query     = [];
     foreach (['id', 'category', 'q'] as $k) { if (isset($_GET[$k]) && $_GET[$k] !== '') { $ag_query[$k] = $_GET[$k]; } }
-    $ag_scheme    = APP_HTTPS ? 'https' : 'http';
     // Share image: the page's own photo, else the brand card (WhatsApp / Facebook can't show SVG images)
     if (empty($page_image) || preg_match('/\.svg(\?|$)/i', (string)$page_image)) { $page_image = abs_url('assets/images/og-default.png'); }
-    $ag_canonical = $ag_scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . $ag_reqPath . ($ag_query ? '?' . http_build_query($ag_query) : '');
+    $ag_canonical = site_origin() . $ag_reqPath . ($ag_query ? '?' . http_build_query($ag_query) : '');
     $ag_private   = (bool)preg_match('#/(cart|checkout|payment|profile|orders|wishlist)/#', $ag_reqPath) || !empty($page_noindex) || http_response_code() === 404;
 ?>
     <link rel="canonical" href="<?= e($ag_canonical) ?>">

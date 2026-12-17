@@ -69,9 +69,39 @@ function admin_by_email(string $email): ?array {
 function login_admin(array $admin, string $via = 'admin'): void {
     @unlink(admin_login_lock_file());
     session_regenerate_id(true);
-    $_SESSION['admin_id'] = (int)$admin['id'];
+    $_SESSION['admin_id']   = (int)$admin['id'];
+    $_SESSION['admin_seen'] = time();
+    $_SESSION['admin_mark'] = admin_session_mark((string)$admin['password_hash']);
+    unset($_SESSION['admin_idle']);
+    admin_device_check($admin);
     db()->prepare("UPDATE admin_users SET last_login_at = NOW() WHERE id = ?")->execute([$admin['id']]);
     if ($via === 'store') { log_activity('admin_login', 'admin', (int)$admin['id'], $admin['email'] . ' signed in from the store login page', 'admin'); }
+}
+
+/**
+ * Remembers the browsers each admin signs in from; a sign-in from a new one is logged and emailed to that admin.
+ * (The very first browser is only remembered.) Only hashes are stored, in the setting `admin_devices`.
+ */
+function admin_device_check(array $admin): void {
+    try {
+        $all   = json_decode((string)get_setting('admin_devices', ''), true);
+        $all   = is_array($all) ? $all : [];
+        $id    = (string)(int)$admin['id'];
+        $known = array_values((array)($all[$id] ?? []));
+        $token = (string)($_COOKIE['ag_admdev'] ?? '');
+        if (preg_match('/^[a-f0-9]{48}$/', $token) && in_array(hash('sha256', $token), $known, true)) { return; }
+        $token = bin2hex(random_bytes(24));
+        setcookie('ag_admdev', $token, ['expires' => time() + 31536000, 'path' => '/', 'secure' => APP_HTTPS, 'httponly' => true, 'samesite' => 'Lax']);
+        $all[$id] = array_slice(array_merge($known, [hash('sha256', $token)]), -20);
+        set_setting('admin_devices', json_encode($all), 'json', 'security');
+        if (!$known) { return; }
+        log_activity('admin_login', 'admin', (int)$admin['id'], 'Signed in from a new browser (IP ' . client_ip() . ')', 'admin');
+        send_mail((string)$admin['email'], (string)$admin['full_name'], 'New sign-in to your AngResham admin panel', mail_layout(
+            'New admin sign-in',
+            '<p>Your admin account was just opened from a browser we haven\'t seen before.</p><p><b>When:</b> ' . e(date('d M Y, h:i A')) . '<br><b>IP address:</b> ' . e(client_ip())
+            . '<br><b>Browser:</b> ' . e(mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? 'unknown'), 0, 180)) . '</p><p>If this was you, there is nothing to do. If not, change your admin password now — that signs everyone else out.</p>',
+            'Change my password', abs_url('admin/settings/account.php')));
+    } catch (Throwable $e) { /* never block a sign-in */ }
 }
 
 /** Fetch the current admin record. */

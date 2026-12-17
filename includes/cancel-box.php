@@ -6,7 +6,7 @@
  */
 $cbGateway = (string)db()->query("SELECT payment_gateway FROM payments WHERE order_id = " . (int)$order['id'] . " ORDER BY id DESC LIMIT 1")->fetchColumn();
 $cbCan     = customer_can_cancel($order, $shipment ?: null);
-$cbPaid    = $order['payment_status'] === 'paid' && $cbGateway !== 'cod';
+$cbPaid    = order_paid($order) && $cbGateway !== 'cod';
 $cbShipped = in_array($order['order_status'], ['shipped'], true) || ($shipment && in_array($shipment['status'], ['picked_up', 'in_transit', 'out_for_delivery'], true));
 ?>
 <style>
