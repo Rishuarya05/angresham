@@ -108,7 +108,7 @@ $manual = $s['shipping_provider'] !== 'shiprocket';
         </form>
     </div>
 </div>
-<script>
+<script<?= csp_nonce_attr() ?>>
 document.addEventListener('DOMContentLoaded', function () {
     var BASE = (window.AG_BASE || '').replace(/\/$/, '');
     var b = document.getElementById('refreshBtn');

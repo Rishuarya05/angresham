@@ -34,6 +34,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $so = $su === '' ? '' : clean_origin(preg_match('#^https?://#i', $su) ? $su : 'https://' . $su);
     if ($su !== '' && $so === '') { $warn[] = 'That website address doesn\'t look right — it was not changed.'; }
     else { set_setting('site_url', $so, 'text', 'general'); }
+    // Google Search Console "HTML tag" verification: accept the whole <meta …> tag or just its code
+    $gsc = trim((string)($_POST['google_site_verification'] ?? ''));
+    if (preg_match('/content\s*=\s*["\']([^"\']+)["\']/i', $gsc, $gm)) { $gsc = $gm[1]; }
+    if ($gsc !== '' && !preg_match('/^[A-Za-z0-9_-]{10,100}$/', $gsc)) { $warn[] = 'That Search Console code doesn\'t look right — paste the HTML tag Google shows you. It was not changed.'; }
+    else { set_setting('google_site_verification', $gsc, 'text', 'general'); }
     // Business identity shown on Contact, Terms and Privacy (required for Indian e-commerce + Razorpay activation)
     set_setting('legal_business_name', trim($_POST['legal_business_name'] ?? ''), 'text', 'legal');
     $bp = preg_replace('/[^\d+ ]/', '', (string)($_POST['business_phone'] ?? ''));
@@ -72,6 +77,8 @@ $waSet = whatsapp_configured();
                 <small class="hint"><?= $waSet ? 'WhatsApp buttons are live on the store.' : 'WhatsApp buttons stay hidden until a real number is saved.' ?></small></div>
             <div class="form-field"><label>Website address</label><input name="site_url" value="<?= e(get_setting('site_url', '')) ?>" placeholder="https://www.yourdomain.com" inputmode="url">
                 <small class="hint">Your real domain. Links in emails (password reset, orders) and on Google always use it. On the live site it fills itself in.</small></div>
+            <div class="form-field"><label>Google Search Console code</label><input name="google_site_verification" value="<?= e(get_setting('google_site_verification', '')) ?>" placeholder='<meta name="google-site-verification" content="…">' autocomplete="off">
+                <small class="hint">In Search Console choose <b>URL prefix</b> → <b>HTML tag</b>, paste the tag here, save, then press Verify. (A <b>Domain</b> property verified through your domain's DNS needs nothing here.)</small></div>
         </div>
     </div>
 
@@ -84,7 +91,7 @@ $waSet = whatsapp_configured();
             <div class="form-field"><label>Grievance officer — email</label><input type="email" name="grievance_email" value="<?= e(get_setting('grievance_email', '')) ?>" placeholder="Defaults to the support email"></div>
             <div class="form-field"><label>City for legal matters</label><input name="jurisdiction_city" value="<?= e(get_setting('jurisdiction_city', '')) ?>" placeholder="e.g. Varanasi"><small class="hint">Courts of this city handle disputes (Terms &amp; Conditions).</small></div>
             <div class="form-field"><label>Country of origin of the sarees</label><input name="country_of_origin" value="<?= e(get_setting('country_of_origin', 'India')) ?>" placeholder="India"><small class="hint">Shown on every product page (required by law).</small></div>
-            <div class="form-field full"><label>Address for returns</label><textarea name="return_address" rows="3"><?= e(return_address()) ?></textarea><small class="hint">Shown in the Cancellation, Return &amp; Refund Policy.</small></div>
+            <div class="form-field full"><label>Address for returns</label><textarea name="return_address" rows="3" placeholder="Empty = your business address below"><?= e((string)get_setting('return_address', '')) ?></textarea><small class="hint">Shown in the Cancellation, Return &amp; Refund Policy. Leave empty to use the business address.</small></div>
         </div>
     </div>
 
@@ -124,7 +131,7 @@ $waSet = whatsapp_configured();
             Photos uploaded earlier can be shrunk from <a href="<?= url('admin/settings/launch.php#storage') ?>">Launch checklist → Storage</a>.
             <?php if (!$gdOk): ?><br><b>Note:</b> this server's PHP has no image library (GD with WebP), so only the browser-side compression works — ask your host to enable the PHP <code>gd</code> extension.<?php endif; ?></p>
     </details>
-    <script>if (location.hash === '#photos') { var ph = document.getElementById('photos'); if (ph) ph.open = true; }</script>
+    <script<?= csp_nonce_attr() ?>>if (location.hash === '#photos') { var ph = document.getElementById('photos'); if (ph) ph.open = true; }</script>
     <div class="form-actions"><button class="btn btn-primary">Save website settings</button></div>
 </form>
 <?php require_once ROOT_PATH . '/includes/admin-footer.php'; ?>

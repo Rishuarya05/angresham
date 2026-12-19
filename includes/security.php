@@ -131,3 +131,62 @@ function db_has_table(string $table): bool {
     }
     return $cache[$table];
 }
+
+/* ---------------------------------------------------------------------------
+ * Secrets kept in the database (the Gmail App Password) are stored encrypted, so a leaked
+ * database or SQL backup doesn't hand them out. The key lives in config/app-secret.local.php
+ * (made automatically, never committed, never served). Losing that file only means
+ * re-entering the password in Admin → Settings → Email.
+ * ------------------------------------------------------------------------- */
+
+function app_secret_key(): ?string {
+    static $key = false;
+    if ($key !== false) { return $key; }
+    $file = ROOT_PATH . '/config/app-secret.local.php';
+    $raw  = is_file($file) ? (string)(require $file) : '';
+    if (!preg_match('/^[a-f0-9]{64}$/', $raw)) {
+        $raw = bin2hex(random_bytes(32));
+        $ok  = @file_put_contents($file, "<?php\n// Encryption key for secrets stored in the database. Keep it private; never commit it.\nreturn '" . $raw . "';\n", LOCK_EX);
+        if ($ok === false) { return $key = null; }   // folder not writable: secrets stay as they were
+    }
+    return $key = hex2bin($raw);
+}
+
+/** "enc:v1:…" for a value to store; the plain value back if encryption isn't possible here. */
+function secret_encrypt(string $plain): string {
+    $k = app_secret_key();
+    if ($plain === '' || $k === null || !function_exists('openssl_encrypt')) { return $plain; }
+    $iv  = random_bytes(12);
+    $tag = '';
+    $c   = openssl_encrypt($plain, 'aes-256-gcm', $k, OPENSSL_RAW_DATA, $iv, $tag);
+    return $c === false ? $plain : 'enc:v1:' . base64_encode($iv . $tag . $c);
+}
+
+/** Reads both encrypted ("enc:v1:") and older plain values. '' when it can't be decrypted (key lost). */
+function secret_decrypt(string $stored): string {
+    if (!str_starts_with($stored, 'enc:v1:')) { return $stored; }
+    $k = app_secret_key();
+    $b = base64_decode(substr($stored, 7), true);
+    if ($k === null || $b === false || strlen($b) < 29 || !function_exists('openssl_decrypt')) { return ''; }
+    $p = openssl_decrypt(substr($b, 28), 'aes-256-gcm', $k, OPENSSL_RAW_DATA, substr($b, 0, 12), substr($b, 12, 16));
+    return $p === false ? '' : $p;
+}
+
+/** A secret setting, decrypted. An older plain-text value is encrypted in place the first time it is read. */
+function get_secret_setting(string $key): string {
+    $stored = (string)get_setting($key, '');
+    if ($stored !== '' && !str_starts_with($stored, 'enc:v1:')) {
+        $enc = secret_encrypt($stored);
+        if ($enc !== $stored) { try { set_setting($key, $enc, 'text', 'email'); } catch (Throwable $e) {} }
+    }
+    return secret_decrypt($stored);
+}
+
+/** Signature for links in emails (e.g. "stop these reminders"), so nobody can switch things off for someone else. */
+function app_sign(string $data): string {
+    $key = app_secret_key();
+    if ($key === null) {   // config folder not writable: fall back to a server-only value
+        $key = hash('sha256', ROOT_PATH . '|' . (string)(@filemtime(ROOT_PATH . '/config/db.php')) . '|' . php_uname('n'), true);
+    }
+    return substr(hash_hmac('sha256', $data, $key), 0, 32);
+}

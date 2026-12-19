@@ -34,6 +34,48 @@ function asset(string $path = ''): string {
 }
 
 /**
+ * One combined, lightly minified stylesheet for several files in assets/css/ (fewer requests, smaller
+ * download). Built on first use into assets/css/bundle-<hash>.css — the hash changes whenever any of
+ * the files changes, so browsers never keep an old copy. Same folder, so url(...) paths inside still work.
+ * Returns the <link> tags; if the folder can't be written, the separate files are linked instead.
+ */
+function css_bundle(array $files): string {
+    $tags = fn() => implode("\n    ", array_map(fn($f) => '<link rel="stylesheet" href="' . e(asset('css/' . $f)) . '">', $files));
+    if (APP_DEBUG) { return $tags(); }                       // while developing: plain files, easy to inspect
+    $dir = ROOT_PATH . '/assets/css';
+    $sig = '';
+    foreach ($files as $f) {
+        if (!is_file($dir . '/' . $f)) { return $tags(); }
+        $sig .= $f . filemtime($dir . '/' . $f) . filesize($dir . '/' . $f) . '|';
+    }
+    $name = 'bundle-' . substr(md5($sig), 0, 12) . '.css';
+    if (!is_file($dir . '/' . $name)) {
+        $css = '';
+        foreach ($files as $f) { $css .= "/* {$f} */\n" . file_get_contents($dir . '/' . $f) . "\n"; }
+        // Quoted strings (content: "…", data: URIs, font names) are set aside so nothing inside them changes
+        // and comments are dropped; one pass, so an apostrophe in a comment or "/*" in a string can't confuse it.
+        $keep = [];
+        $css = preg_replace_callback('#/\*.*?\*/|"(?:[^"\\\\\n]|\\\\.)*"|\'(?:[^\'\\\\\n]|\\\\.)*\'#s', function ($m) use (&$keep) {
+            if (str_starts_with($m[0], '/*')) { return preg_match('#^/\* [a-z-]+\.css \*/$#', $m[0]) ? $m[0] : ''; }
+            $keep[] = $m[0];
+            return "\x01" . (count($keep) - 1) . "\x01";
+        }, $css);
+        $css = preg_replace('/[ \t]*\R[ \t]*/', "\n", $css);                    // indentation
+        $css = preg_replace('/\n{2,}/', "\n", $css);
+        $css = preg_replace('/\s*([{};,>])\s*/', '$1', $css);                    // spaces around punctuation
+        $css = str_replace(';}', '}', $css);
+        $css = preg_replace_callback('/\x01(\d+)\x01/', fn($m) => $keep[(int)$m[1]], $css);
+        if (@file_put_contents($dir . '/' . $name . '.tmp', $css, LOCK_EX) === false || !@rename($dir . '/' . $name . '.tmp', $dir . '/' . $name)) {
+            return $tags();
+        }
+        foreach (glob($dir . '/bundle-*.css') ?: [] as $old) {               // tidy older builds after a day
+            if (basename($old) !== $name && filemtime($old) < time() - 86400) { @unlink($old); }
+        }
+    }
+    return '<link rel="stylesheet" href="' . e(rtrim(BASE_URL, '/') . '/assets/css/' . $name) . '">';
+}
+
+/**
  * The store's identity for legal pages, invoices and the Contact page (Admin → Settings → Website).
  * Empty values stay empty — the Launch checklist flags them.
  */
@@ -52,9 +94,16 @@ function business_info(): array {
     ];
 }
 
-/** Where customers post their returns (Settings → Website); one line per row. */
+/**
+ * Where customers post their returns (Settings → Website); one line per row. Falls back to the
+ * business address (Settings → Website → Business & legal details). No address is written into
+ * the code: the repository is public.
+ */
 function return_address(): string {
-    return trim((string)get_setting('return_address', '')) ?: "AngResham\nAttn: Returns\nChampanagar, Ambedakar Nagar, Qasba Bhagalpur\nBihar 812004\nIndia";
+    $set = trim((string)get_setting('return_address', ''));
+    if ($set !== '') { return $set; }
+    $b = business_info();
+    return $b['address'] !== '' ? ($b['legal_name'] ?: $b['brand']) . "\nAttn: Returns\n" . $b['address'] : '';
 }
 
 /** Add ?v=<file time> to a local CSS/JS URL built with url() (page-specific files outside /assets). */
@@ -101,6 +150,50 @@ function logout_path(string $page): string {
 function redirect(string $path): void {
     header('Location: ' . (preg_match('#^https?://#', $path) ? $path : url($path)));
     exit;
+}
+
+/** A permanent (301) move, e.g. an old ?id= product link to its readable address. */
+function redirect_permanent(string $path): void {
+    header('Location: ' . (preg_match('#^https?://#', $path) ? $path : url($path)), true, 301);
+    exit;
+}
+
+/**
+ * Readable product address: "saree/red-banarasi-silk" (served by products/product-details.php through
+ * a rule in .htaccess). Pass the slug when you have it; otherwise it is looked up once per request.
+ * Old "products/product-details.php?id=12" links still work and are moved here with a 301.
+ */
+function product_path(int $id, ?string $slug = null): string {
+    static $slugs = [];
+    if ($slug === null) {
+        if (!array_key_exists($id, $slugs)) {
+            try {
+                $s = db()->prepare("SELECT slug FROM products WHERE id = ?");
+                $s->execute([$id]);
+                $slugs[$id] = (string)($s->fetchColumn() ?: '');
+            } catch (Throwable $e) { $slugs[$id] = ''; }
+        }
+        $slug = $slugs[$id];
+    }
+    return preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', (string)$slug)
+        ? 'saree/' . $slug
+        : 'products/product-details.php?id=' . $id;
+}
+
+/** Readable category address: "sarees/banarasi-silk/" (products/index.php?category=… through .htaccess). */
+function category_path(string $slug): string {
+    return preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $slug) ? 'sarees/' . $slug . '/' : 'products/?category=' . rawurlencode($slug);
+}
+
+/** Photo description for a saree: its name plus colour and fabric when the name doesn't say them ("Riya — maroon Banarasi silk saree"). */
+function product_alt(array $p): string {
+    $name   = trim((string)($p['name'] ?? ''));
+    $extras = [];
+    foreach (['color', 'fabric'] as $k) {
+        $v = trim((string)($p[$k] ?? ''));
+        if ($v !== '' && stripos($name, $v) === false) { $extras[] = $k === 'color' ? mb_strtolower($v) : $v; }
+    }
+    return $extras ? $name . ' — ' . implode(' ', $extras) . (stripos($name, 'saree') === false ? ' saree' : '') : $name;
 }
 
 /* ---------------------------------------------------------------------------
@@ -270,24 +363,102 @@ function image_rel_path(?string $path): string {
 }
 
 /* ---------------------------------------------------------------------------
+ * Phone-size product photos. Every product photo also gets a 600 px WebP copy ("<name>-sm.webp")
+ * so phones don't download the full-size picture. New uploads get it straight away; older photos
+ * get theirs a few at a time as pages are viewed (a GD resize takes a moment).
+ * ------------------------------------------------------------------------- */
+
+const PHOTO_SMALL_PX = 600;
+
+/** Make the small copy of a photo on disk if it is wider than PHOTO_SMALL_PX. Returns its path, or null. */
+function make_small_photo(string $abs): ?string {
+    if (!function_exists('imagewebp') || !is_file($abs) || str_ends_with($abs, '-sm.webp')) { return null; }
+    $small = preg_replace('/\.(jpe?g|png|webp)$/i', '', $abs) . '-sm.webp';
+    if (is_file($small)) { return $small; }
+    $info = @getimagesize($abs);
+    if (!$info || max($info[0], $info[1]) <= PHOTO_SMALL_PX * 1.25 || !image_memory_ok($info[0] * $info[1])) { return null; }
+    $src = match ($info['mime'] ?? '') {
+        'image/jpeg' => @imagecreatefromjpeg($abs),
+        'image/png'  => @imagecreatefrompng($abs),
+        'image/webp' => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($abs) : false,
+        default      => false,
+    };
+    if (!$src) { return null; }
+    $w = imagesx($src); $h = imagesy($src);
+    $s = PHOTO_SMALL_PX / max($w, $h);
+    $dst = imagecreatetruecolor(max(1, (int)round($w * $s)), max(1, (int)round($h * $s)));
+    imagealphablending($dst, false); imagesavealpha($dst, true);
+    imagecopyresampled($dst, $src, 0, 0, 0, 0, imagesx($dst), imagesy($dst), $w, $h);
+    $src = null;
+    $ok = imagewebp($dst, $small . '.tmp', 78) && @rename($small . '.tmp', $small);
+    if (!$ok) { @unlink($small . '.tmp'); return null; }
+    return $small;
+}
+
+/**
+ * srcset + sizes attributes for a product photo (site-relative path as stored), or '' when there is
+ * no small copy. $sizes describes how wide the image shows, e.g. "(max-width: 640px) 50vw, 300px".
+ */
+function photo_srcset(?string $path, string $sizes): string {
+    static $made = 0;
+    $rel = image_rel_path($path);
+    if ($rel === '' || !str_starts_with($rel, 'assets/uploads/')) { return ''; }
+    $abs   = ROOT_PATH . '/' . $rel;
+    $small = preg_replace('/\.(jpe?g|png|webp)$/i', '', $abs) . '-sm.webp';
+    if (!is_file($small)) {
+        if ($made >= 3 || !is_file($abs)) { return ''; }        // a few per page, so no page is ever slow
+        $made++;
+        if (!make_small_photo($abs)) { return ''; }
+    }
+    $full = @getimagesize($abs);
+    $sm   = @getimagesize($small);
+    if (!$full || !$sm) { return ''; }
+    $smUrl = url(substr($small, strlen(ROOT_PATH) + 1));
+    return ' srcset="' . e($smUrl) . ' ' . (int)$sm[0] . 'w, ' . e(url($rel)) . ' ' . (int)$full[0] . 'w" sizes="' . e($sizes) . '"';
+}
+
+/* ---------------------------------------------------------------------------
  * Auth (storefront users)
  * ------------------------------------------------------------------------- */
 
+/**
+ * Logged in = the session names a customer whose account is still active and whose password
+ * hasn't changed since this session signed in. A blocked account, or a password changed in
+ * another browser, ends the session here (cart, wishlist, reviews and addresses all check this).
+ */
 function is_logged_in(): bool {
-    return !empty($_SESSION['user_id']);
+    if (empty($_SESSION['user_id'])) { return false; }
+    if (current_user() === null) {
+        unset($_SESSION['user_id'], $_SESSION['user_mark']);
+        return false;
+    }
+    return true;
+}
+
+/** Stamp of the password a session signed in with (see admin_session_mark()). */
+function user_session_mark(?string $passwordHash): string {
+    return substr(hash('sha256', 'ag-user|' . (string)$passwordHash), 0, 24);
 }
 
 function current_user(): ?array {
-    if (!is_logged_in()) {
-        return null;
-    }
-    static $user = false;
-    if ($user === false) {
+    static $cache = [];
+    $id = (int)($_SESSION['user_id'] ?? 0);
+    if ($id <= 0) { return null; }
+    if (!array_key_exists($id, $cache)) {
         $stmt = db()->prepare("SELECT * FROM users WHERE id = ? AND status = 'active' LIMIT 1");
-        $stmt->execute([$_SESSION['user_id']]);
-        $user = $stmt->fetch() ?: null;
+        $stmt->execute([$id]);
+        $row = $stmt->fetch() ?: null;
+        if ($row) {
+            $mark = user_session_mark($row['password_hash'] ?? null);
+            if (!isset($_SESSION['user_mark'])) {
+                $_SESSION['user_mark'] = $mark;              // sessions from before this check
+            } elseif (!hash_equals((string)$_SESSION['user_mark'], $mark)) {
+                $row = null;                                 // password changed elsewhere
+            }
+        }
+        $cache[$id] = $row;
     }
-    return $user;
+    return $cache[$id];
 }
 
 const ADMIN_IDLE_SECONDS = 3600;   // signed out after an hour without opening anything
@@ -492,7 +663,7 @@ function shop_path(string $slug, string $words = ''): string {
     $k = $slug . '|' . $words;
     if (isset($memo[$k])) { return $memo[$k]; }
     if (($real = resolve_category_slug($slug)) !== null) {
-        return $memo[$k] = 'products/?category=' . rawurlencode($real);
+        return $memo[$k] = category_path($real);
     }
     $words = trim($words !== '' ? $words : str_replace('-', ' ', $slug));
     if ($words !== '' && search_products($words)) {
@@ -505,17 +676,20 @@ function build_products_filter(array $g): array {
     $where  = ["p.status IN ('active','out_of_stock')"];
     $params = [];
 
-    if (!empty($g['category'])) { $where[] = 'c.slug = ?';   $params[] = trim($g['category']); }
-    if (!empty($g['fabric']))   { $where[] = 'p.fabric = ?'; $params[] = trim($g['fabric']); }
-    if (!empty($g['color']))    { $where[] = 'p.color = ?';  $params[] = trim($g['color']); }
-    if (!empty($g['occasion'])) { $where[] = 'p.occasion = ?'; $params[] = trim($g['occasion']); }
+    if (!empty($g['category'])) { $where[] = 'c.slug = ?';   $params[] = trim(is_string($g['category']) ? $g['category'] : ''); }
+    if (!empty($g['fabric']))   { $where[] = 'p.fabric = ?'; $params[] = trim(is_string($g['fabric']) ? $g['fabric'] : ''); }
+    if (!empty($g['color']))    { $where[] = 'p.color = ?';  $params[] = trim(is_string($g['color']) ? $g['color'] : ''); }
+    if (!empty($g['occasion'])) { $where[] = 'p.occasion = ?'; $params[] = trim(is_string($g['occasion']) ? $g['occasion'] : ''); }
     if (isset($g['min']) && $g['min'] !== '') { $where[] = 'p.selling_price >= ?'; $params[] = (float)$g['min']; }
     if (isset($g['max']) && $g['max'] !== '') { $where[] = 'p.selling_price <= ?'; $params[] = (float)$g['max']; }
 
     switch ($g['sort'] ?? 'latest') {
         case 'price_low':  $order = 'p.selling_price ASC';  break;
         case 'price_high': $order = 'p.selling_price DESC'; break;
-        case 'best':       $order = 'p.is_featured DESC, p.updated_at DESC'; break;
+        // Best Selling = pieces actually sold (confirmed orders onward, not cancelled / unpaid), then featured
+        case 'best':       $order = "(SELECT COALESCE(SUM(oi.quantity), 0) FROM order_items oi JOIN orders o ON o.id = oi.order_id
+                                       WHERE oi.product_id = p.id AND o.order_status IN ('confirmed','processing','shipped','delivered')) DESC,
+                                     p.is_featured DESC, p.updated_at DESC"; break;
         default:           $order = 'p.created_at DESC, p.id DESC';
     }
     return ['WHERE ' . implode(' AND ', $where) . ' ORDER BY ' . $order, $params];
@@ -893,10 +1067,12 @@ function compute_cart(array $pairs): array {
         $pid   = (int)$p['id'];
         $qty   = max(1, (int)($pairs[$pid] ?? 1));
         $stock = (int)$p['stock_quantity'];
-        $out   = ($p['status'] === 'out_of_stock') || $stock <= 0;
+        $hidden = !in_array($p['status'], ['active', 'out_of_stock'], true);   // draft / hidden sarees can't be bought
+        $out   = $hidden || ($p['status'] === 'out_of_stock') || $stock <= 0;
 
         $warn = null; $eff = $qty;
-        if ($out)              { $eff = 0; $warn = 'Out of stock'; }
+        if ($hidden)           { $eff = 0; $warn = 'No longer available'; }
+        elseif ($out)          { $eff = 0; $warn = 'Out of stock'; }
         elseif ($qty > $stock) { $eff = $stock; $warn = 'Only ' . $stock . ' in stock'; }
 
         $mrpTotal  += (float)$p['mrp'] * $eff;
@@ -1001,6 +1177,7 @@ function delete_product_photo(?string $rel): bool {
     $s = db()->prepare("SELECT 1 FROM order_items WHERE product_image = ? OR product_image LIKE ? LIMIT 1");
     $s->execute([$rel, '%/' . $rel]);
     if ($s->fetchColumn()) { return false; }      // kept for order history
+    @unlink(preg_replace('/\.(jpe?g|png|webp)$/i', '', ROOT_PATH . '/' . $rel) . '-sm.webp');   // its phone-size copy
     return @unlink(ROOT_PATH . '/' . $rel);
 }
 
@@ -1190,13 +1367,16 @@ function save_product_images(int $productId, array $files, int $primaryIndex = 0
         if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE || ($files['size'][$i] ?? 0) > 20 * 1024 * 1024) { $skipped[] = "$label (over 20 MB)"; continue; }
         if ($err !== UPLOAD_ERR_OK) { $skipped[] = "$label (upload failed)"; continue; }
         $tmp  = $files['tmp_name'][$i];
-        $mime = function_exists('mime_content_type') ? mime_content_type($tmp) : ($files['type'][$i] ?? '');
+        $gi   = @getimagesize($tmp);   // never trust the browser's own label for the file type
+        $mime = function_exists('mime_content_type') ? (string)mime_content_type($tmp) : (string)($gi['mime'] ?? '');
+        if (!$gi) { $mime = ''; }
         if (!isset($allowed[$mime])) { $skipped[] = "$label (not a JPG, PNG, WEBP or GIF)"; continue; }
         $ext  = $allowed[$mime];
         $name = 'p' . $productId . '_' . bin2hex(random_bytes(5)) . '.' . $ext;
         if (@move_uploaded_file($tmp, $dir . '/' . $name)) {
             // compress: web size, WebP, no GPS / camera data (the file name may change to .webp)
             $name = basename(optimize_uploaded_image($dir . '/' . $name, $mime));
+            make_small_photo($dir . '/' . $name);   // phone-size copy for srcset
             $rel = 'assets/uploads/products/' . $name;
             $ins->execute([$productId, $rel, null, $i === $primaryIndex ? 1 : 0, $startOrder + $i]);
             $saved++;
@@ -1215,7 +1395,7 @@ function save_product_images(int $productId, array $files, int $primaryIndex = 0
 /** Generate a unique, human-friendly order number, e.g. AR250616-7K3QF. */
 function generate_order_number(): string {
     for ($i = 0; $i < 6; $i++) {
-        $candidate = 'AR' . date('ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(4)), 0, 5));
+        $candidate = 'AR' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(4)));
         $stmt = db()->prepare("SELECT 1 FROM orders WHERE order_number = ? LIMIT 1");
         $stmt->execute([$candidate]);
         if (!$stmt->fetchColumn()) { return $candidate; }
@@ -1248,15 +1428,12 @@ function find_or_create_user(string $name, string $phone, string $email = ''): i
         if (!empty($row['password_hash'])) {
             throw new AccountExistsException('This phone number or email belongs to an AngResham account. Please log in to place your order.');
         }
-        // Earlier guest record: refresh the name; only fill in an email if it has none and nobody else uses it.
-        $setEmail = null;
-        if ($email !== '' && empty($row['email'])) {
-            $chk = db()->prepare("SELECT 1 FROM users WHERE email = ? AND id <> ? LIMIT 1");
-            $chk->execute([$email, $row['id']]);
-            if (!$chk->fetchColumn()) { $setEmail = $email; }
-        }
-        db()->prepare("UPDATE users SET full_name = ?, email = COALESCE(?, email) WHERE id = ?")
-            ->execute([$name, $setEmail, $row['id']]);
+        // Earlier guest record: anyone can type someone else's phone number at checkout, so we never
+        // rewrite that record. Changing its name would show up in the real person's account, and adding
+        // an email would let a stranger "claim" those orders by signing up with it. The name and
+        // address for this order live on the address/order rows; only an empty name is filled in.
+        db()->prepare("UPDATE users SET full_name = ? WHERE id = ? AND (full_name IS NULL OR full_name = '')")
+            ->execute([$name, $row['id']]);
         return (int)$row['id'];
     }
 

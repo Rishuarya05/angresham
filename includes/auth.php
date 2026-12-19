@@ -66,14 +66,62 @@ function admin_by_email(string $email): ?array {
 }
 
 /** Start an admin session (independent of any storefront login in the same browser). */
-function login_admin(array $admin, string $via = 'admin'): void {
+/** Has this browser signed in as this admin before (the ag_admdev cookie)? Also: does the admin have any known browser yet? */
+function admin_device_state(array $admin): array {
+    $all   = json_decode((string)get_setting('admin_devices', ''), true);
+    $known = array_values((array)((is_array($all) ? $all : [])[(string)(int)$admin['id']] ?? []));
+    $token = (string)($_COOKIE['ag_admdev'] ?? '');
+    $here  = preg_match('/^[a-f0-9]{48}$/', $token) && in_array(hash('sha256', $token), $known, true);
+    return [$here, (bool)$known];
+}
+
+/** Email sign-in codes for admins on a new browser (Settings → My account). On unless switched off. */
+function admin_2fa_enabled(): bool {
+    return get_setting('admin_2fa', 'true') !== 'false';
+}
+
+/**
+ * Password was right. On a browser this admin has used before, sign in now. On a new browser, email a
+ * 6-digit code first (two-step sign-in) and return the page that asks for it. The very first browser
+ * (right after setup) and a store whose email isn't set up yet sign in directly, so nobody is locked out;
+ * the "new sign-in" alert email still goes out then.
+ * Returns where to send the browser next.
+ */
+function login_admin(array $admin, string $via = 'admin'): string {
+    [$here, $hasAny] = admin_device_state($admin);
+    if (!$here && $hasAny && admin_2fa_enabled() && mail_ready()) {
+        $code = (string)random_int(100000, 999999);
+        $sent = send_mail((string)$admin['email'], (string)$admin['full_name'], 'Your AngResham admin sign-in code: ' . $code, mail_layout(
+            'Your sign-in code',
+            '<p>Someone (hopefully you) entered your admin password on a browser we haven\'t seen before.</p>'
+            . '<p style="font-size:30px;letter-spacing:6px;font-weight:bold;color:#6E1124;margin:18px 0">' . $code . '</p>'
+            . '<p>The code works for 10 minutes. <b>If this wasn\'t you</b>, don\'t share it — change your admin password now, because someone knows it.</p>'
+            . '<p><b>IP address:</b> ' . e(client_ip()) . '<br><b>Browser:</b> ' . e(mb_substr((string)($_SERVER['HTTP_USER_AGENT'] ?? 'unknown'), 0, 180)) . '</p>'));
+        if ($sent) {
+            session_regenerate_id(true);
+            $_SESSION['admin_pending'] = [
+                'id' => (int)$admin['id'], 'via' => $via, 'code' => hash('sha256', 'ag2fa|' . $code),
+                'mark' => admin_session_mark((string)$admin['password_hash']), 'until' => time() + 600, 'tries' => 0, 'sent' => time(),
+            ];
+            log_activity('admin_2fa_sent', 'admin', (int)$admin['id'], 'Sign-in code emailed for a new browser (IP ' . client_ip() . ')', 'admin');
+            return 'admin/verify-device.php';
+        }
+        log_activity('admin_2fa_unsent', 'admin', (int)$admin['id'], 'Sign-in code could not be emailed — signed in with the new-browser alert only', 'admin');
+    }
+    admin_complete_login($admin, $via);
+    return 'admin/dashboard.php';
+}
+
+/** The actual sign-in (after the password, and the emailed code when one was needed). */
+function admin_complete_login(array $admin, string $via = 'admin', bool $codeChecked = false): void {
     @unlink(admin_login_lock_file());
+    unset($_SESSION['admin_pending']);
     session_regenerate_id(true);
     $_SESSION['admin_id']   = (int)$admin['id'];
     $_SESSION['admin_seen'] = time();
     $_SESSION['admin_mark'] = admin_session_mark((string)$admin['password_hash']);
     unset($_SESSION['admin_idle']);
-    admin_device_check($admin);
+    admin_device_check($admin, $codeChecked);
     db()->prepare("UPDATE admin_users SET last_login_at = NOW() WHERE id = ?")->execute([$admin['id']]);
     if ($via === 'store') { log_activity('admin_login', 'admin', (int)$admin['id'], $admin['email'] . ' signed in from the store login page', 'admin'); }
 }
@@ -82,7 +130,7 @@ function login_admin(array $admin, string $via = 'admin'): void {
  * Remembers the browsers each admin signs in from; a sign-in from a new one is logged and emailed to that admin.
  * (The very first browser is only remembered.) Only hashes are stored, in the setting `admin_devices`.
  */
-function admin_device_check(array $admin): void {
+function admin_device_check(array $admin, bool $codeChecked = false): void {
     try {
         $all   = json_decode((string)get_setting('admin_devices', ''), true);
         $all   = is_array($all) ? $all : [];
@@ -95,7 +143,8 @@ function admin_device_check(array $admin): void {
         $all[$id] = array_slice(array_merge($known, [hash('sha256', $token)]), -20);
         set_setting('admin_devices', json_encode($all), 'json', 'security');
         if (!$known) { return; }
-        log_activity('admin_login', 'admin', (int)$admin['id'], 'Signed in from a new browser (IP ' . client_ip() . ')', 'admin');
+        log_activity('admin_login', 'admin', (int)$admin['id'], 'Signed in from a new browser (IP ' . client_ip() . ')' . ($codeChecked ? ' with the emailed code' : ''), 'admin');
+        if ($codeChecked) { return; }   // they just proved it with the emailed code — no second alert
         send_mail((string)$admin['email'], (string)$admin['full_name'], 'New sign-in to your AngResham admin panel', mail_layout(
             'New admin sign-in',
             '<p>Your admin account was just opened from a browser we haven\'t seen before.</p><p><b>When:</b> ' . e(date('d M Y, h:i A')) . '<br><b>IP address:</b> ' . e(client_ip())

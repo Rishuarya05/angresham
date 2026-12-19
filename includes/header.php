@@ -19,10 +19,11 @@ $active_nav = $active_nav ?? '';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <script src="<?= asset('js/no-zoom.js') ?>" defer></script>
+    <script src="<?= asset('js/actions.js') ?>" defer></script>
     <meta name="theme-color" content="#FBF6EE">
     <meta name="description" content="<?= e($page_desc) ?>">
     <meta name="csrf" content="<?= e(csrf_token()) ?>">
-    <script>/* attach the CSRF token to every same-site POST made by the store's scripts */(function(){var m=document.querySelector('meta[name="csrf"]');if(!m||!window.fetch)return;var tok=m.content,f=window.fetch;window.fetch=function(u,o){try{o=o||{};var meth=String(o.method||'GET').toUpperCase(),s=typeof u==='string'?u:(u&&u.url)||'';if(meth==='POST'&&(s.charAt(0)==='/'||s.indexOf(location.origin)===0)){var h=new Headers(o.headers||{});if(!h.has('X-CSRF-Token'))h.set('X-CSRF-Token',tok);o.headers=h;}}catch(e){}return f.call(this,u,o);};})();</script>
+    <script<?= csp_nonce_attr() ?>>/* attach the CSRF token to every same-site POST made by the store's scripts */(function(){var m=document.querySelector('meta[name="csrf"]');if(!m||!window.fetch)return;var tok=m.content,f=window.fetch;window.fetch=function(u,o){try{o=o||{};var meth=String(o.method||'GET').toUpperCase(),s=typeof u==='string'?u:(u&&u.url)||'';if(meth==='POST'&&(s.charAt(0)==='/'||s.indexOf(location.origin)===0)){var h=new Headers(o.headers||{});if(!h.has('X-CSRF-Token'))h.set('X-CSRF-Token',tok);o.headers=h;}}catch(e){}return f.call(this,u,o);};})();</script>
     <title><?= e($page_title) ?></title>
 <?php
     // Share previews + canonical URL. Pages may set $page_image (absolute URL), $page_type, $page_jsonld, $page_noindex.
@@ -31,12 +32,16 @@ $active_nav = $active_nav ?? '';
     foreach (['id', 'category', 'q'] as $k) { if (isset($_GET[$k]) && $_GET[$k] !== '') { $ag_query[$k] = $_GET[$k]; } }
     // Share image: the page's own photo, else the brand card (WhatsApp / Facebook can't show SVG images)
     if (empty($page_image) || preg_match('/\.svg(\?|$)/i', (string)$page_image)) { $page_image = abs_url('assets/images/og-default.png'); }
-    $ag_canonical = site_origin() . $ag_reqPath . ($ag_query ? '?' . http_build_query($ag_query) : '');
+    $ag_canonical = !empty($page_canonical) ? (string)$page_canonical   // pages with a readable address (products, categories) name it
+        : site_origin() . $ag_reqPath . ($ag_query ? '?' . http_build_query($ag_query) : '');
     $ag_private   = (bool)preg_match('#/(cart|checkout|payment|profile|orders|wishlist)/#', $ag_reqPath) || !empty($page_noindex) || http_response_code() === 404;
 ?>
     <link rel="canonical" href="<?= e($ag_canonical) ?>">
 <?php if ($ag_private): ?>
     <meta name="robots" content="noindex, follow">
+<?php endif; ?>
+<?php if (($ag_gsc = (string)get_setting('google_site_verification', '')) !== ''): ?>
+    <meta name="google-site-verification" content="<?= e($ag_gsc) ?>">
 <?php endif; ?>
     <meta property="og:site_name" content="AngResham">
     <meta property="og:type" content="<?= e($page_type ?? 'website') ?>">
@@ -57,23 +62,25 @@ $active_nav = $active_nav ?? '';
     <link rel="apple-touch-icon" href="<?= asset('images/icon-180.png') ?>" sizes="180x180">
     <link rel="manifest" href="<?= url('manifest.php') ?>">
 <?php if (!empty($page_jsonld)): ?>
-    <script type="application/ld+json"><?= json_encode($page_jsonld, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
+    <script type="application/ld+json"<?= csp_nonce_attr() ?>><?= json_encode($page_jsonld, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 <?php endif; ?>
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500;1,600&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+<?php if (!empty($page_preload_image)): ?>
+    <link rel="preload" as="image" href="<?= e($page_preload_image) ?>" fetchpriority="high">
+<?php endif; ?>
+    <link rel="preload" href="<?= asset('fonts/jost-latin.woff2') ?>" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="<?= asset('fonts/cormorant-garamond-latin.woff2') ?>" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="<?= asset('css/fonts.css') ?>">
 
-    <link rel="stylesheet" href="<?= asset('css/main.css') ?>">
-    <link rel="stylesheet" href="<?= asset('css/components.css') ?>">
+    <?php /* Live site: the five global stylesheets arrive as two combined, minified files (css_bundle()).
+             The order matters and stays the same: base → page CSS → lux → couture → mobile. */ ?>
+    <?= css_bundle(['main.css', 'components.css']) ?>
     <?php foreach ($page_css as $css): ?>
         <link rel="stylesheet" href="<?= e(with_version($css)) ?>">
     <?php endforeach; ?>
-    <link rel="stylesheet" href="<?= asset('css/lux.css') ?>">
-    <link rel="stylesheet" href="<?= asset('css/couture.css') ?>">
-    <link rel="stylesheet" href="<?= asset('css/mobile.css') ?>">
+    <?= css_bundle(['lux.css', 'couture.css', 'mobile.css']) ?>
 
-    <script>
+    <script<?= csp_nonce_attr() ?>>
         document.documentElement.classList.add('js');
         window.AG_BASE = "<?= e(rtrim(BASE_URL, '/')) ?>";
         try { if (sessionStorage.getItem('ag_intro')) { document.documentElement.classList.add('no-intro'); }<?= ($active_nav ?? '') !== 'home' ? " else { sessionStorage.setItem('ag_intro', '1'); }" : '' ?> } catch (e) {}
@@ -90,7 +97,7 @@ $active_nav = $active_nav ?? '';
       data-active="<?= e($active_nav) ?>">
 
 <?php if (($active_nav ?? '') === 'home'): /* welcome curtain: only when a visit starts on the homepage, never in front of a product or checkout */ ?>
-<div class="lx-intro" aria-hidden="true" onpointerdown="this.classList.add('done')">
+<div class="lx-intro" aria-hidden="true" data-tap-done>
     <div class="lx-intro-inner">
         <svg class="lx-intro-lotus" viewBox="0 0 48 30" fill="none" stroke="currentColor" stroke-width=".7" stroke-linejoin="round">
             <path d="M24 2c2.2 6.5 2.2 11 0 17-2.2-6-2.2-10.5 0-17Z"/>

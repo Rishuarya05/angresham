@@ -17,12 +17,19 @@ if ($askedCat !== '' && !isset(active_categories()[$askedCat])) {
     redirect($dest);
 }
 
+// A plain category link ("products/?category=silk" and nothing else) moves to its readable address /sarees/silk/
+$onPretty = (bool)preg_match('#/sarees/[^/]+/?$#', (string)strtok($_SERVER['REQUEST_URI'] ?? '', '?'));
+if ($askedCat !== '' && !$onPretty && array_keys(array_filter($_GET, fn($v) => $v !== '')) === ['category']
+    && str_starts_with(category_path($askedCat), 'sarees/')) {
+    redirect_permanent(category_path($askedCat));
+}
+
 [$tail, $params] = build_products_filter($_GET);
 $total    = count_products($tail, $params);
 $products = fetch_products($tail, $params, PRODUCTS_PER_PAGE);
 $hasMore  = $total > count($products);
 
-$categories = db()->query("SELECT name, slug FROM categories WHERE status='active' ORDER BY sort_order, id")->fetchAll();
+$categories = db()->query("SELECT name, slug, description FROM categories WHERE status='active' ORDER BY sort_order, id")->fetchAll();
 $fabrics    = product_distinct('fabric');
 $colors     = product_distinct('color');
 $occasions  = product_distinct('occasion');
@@ -30,7 +37,8 @@ $occasions  = product_distinct('occasion');
 $activeCat   = $_GET['category'] ?? '';
 $activeSort  = $_GET['sort'] ?? 'latest';
 $catName = '';
-foreach ($categories as $c) { if ($c['slug'] === $activeCat) { $catName = $c['name']; } }
+$catDesc = '';
+foreach ($categories as $c) { if ($c['slug'] === $activeCat) { $catName = $c['name']; $catDesc = trim(strip_tags((string)($c['description'] ?? ''))); } }
 
 // Current filter values for the tiles
 $fv = fn($k) => trim($_GET[$k] ?? '') !== '' ? trim($_GET[$k]) : 'All';
@@ -38,6 +46,11 @@ $priceVal = (isset($_GET['min']) && $_GET['min'] !== '') || (isset($_GET['max'])
 
 $sortLabels = ['latest' => 'Latest', 'price_low' => 'Price: Low to High', 'price_high' => 'Price: High to Low', 'best' => 'Best Selling'];
 
+// Each category gets its own search-result description and one canonical address (filters / sort don't make new pages)
+$page_desc      = $catName
+    ? ($catDesc !== '' ? mb_strimwidth(preg_replace('/\s+/', ' ', $catDesc), 0, 155, '…') : 'Shop ' . $catName . ' at AngResham — handpicked sarees from Bhagalpur with secure online payment and delivery across India.')
+    : 'Shop all AngResham sarees — Bhagalpuri linen, tussar silk, festive and bridal sarees, handpicked and delivered across India.';
+$page_canonical = abs_url($catName ? category_path($activeCat) : 'products/');
 $page_title    = ($catName ?: 'All Sarees') . ' — AngResham';
 $page_css      = [url('products/product.css')];
 $page_js       = [url('products/product.js')];
@@ -99,6 +112,7 @@ include __DIR__ . '/../includes/page-hero.php';
 
 <section class="section" style="padding-top:16px;">
     <div class="container">
+        <h2 class="sr-only">Sarees in this collection</h2>
         <p class="result-count"><span id="resultCount"><?= $total ?></span> sarees found</p>
         <div id="productGrid">
             <?php if ($products): $card_stock = true; ?>

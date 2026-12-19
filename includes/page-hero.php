@@ -41,7 +41,7 @@ $ph_corner  = '<path d="M8 52c22 0 38-16 38-38M18 62c30 0 50-20 50-50M6 82c44 0 
             $ph_list[] = $ph_item;
         }
         if (count($ph_list) > 1) {
-            echo '<script type="application/ld+json">' . json_encode(['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => $ph_list],
+            echo '<script type="application/ld+json"' . csp_nonce_attr() . '>' . json_encode(['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => $ph_list],
                 JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . '</script>';
         }
         unset($ph_list, $ph_item, $ph_label, $ph_href);

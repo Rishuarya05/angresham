@@ -45,7 +45,7 @@ $admin_title      = $p['name'];
 $admin_active     = 'products';
 $admin_subtitle   = ($p['sku'] ? 'SKU ' . $p['sku'] . ' · ' : '') . 'Last updated ' . date('d M Y, h:i A', strtotime($p['updated_at']));
 $admin_breadcrumb = [['Dashboard', url('admin/dashboard.php')], ['Products', url('admin/products/manage-products.php')], ['Edit', null]];
-$admin_actions    = '<a class="btn btn-outline" target="_blank" rel="noopener" href="' . e(url('products/product-details.php?id=' . $id)) . '">' . aico('external', 16) . ' ' . ($visible ? 'View on store' : 'Preview') . '</a>'
+$admin_actions    = '<a class="btn btn-outline" target="_blank" rel="noopener" href="' . e(url(product_path($id))) . '">' . aico('external', 16) . ' ' . ($visible ? 'View on store' : 'Preview') . '</a>'
                   . '<a class="btn btn-outline" href="' . e(url('admin/products/add-product.php')) . '">' . aico('plus', 16) . ' Add another</a>';
 $admin_help = [
     ['image', 'Add photos, remove one with ×, or click <b>Make main</b> to change the cover.'],

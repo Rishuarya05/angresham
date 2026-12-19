@@ -2,7 +2,6 @@
 /**
  * AngResham — "Changed your mind?" card that lets a customer cancel their order.
  * Include with $order (orders row), $shipment (row|null|false) and $cancelBack (e.g. 'orders/order-details.php?order=…').
- * Optional: $cancelPhone — the phone the visitor proved on Track Order.
  */
 $cbGateway = (string)db()->query("SELECT payment_gateway FROM payments WHERE order_id = " . (int)$order['id'] . " ORDER BY id DESC LIMIT 1")->fetchColumn();
 $cbCan     = customer_can_cancel($order, $shipment ?: null);
@@ -49,11 +48,10 @@ $cbShipped = in_array($order['order_status'], ['shipped'], true) || ($shipment &
             <span class="cc-txt"><b>Changed your mind?</b><small>You can cancel this order until it's handed to the courier.</small></span>
             <span class="cc-open">Cancel order</span>
         </summary>
-        <form method="post" action="<?= url('orders/cancel-order.php') ?>" onsubmit="return confirm('Cancel order <?= e($order['order_number']) ?>? This can\'t be undone.')">
+        <form method="post" action="<?= url('orders/cancel-order.php') ?>" data-ask="Cancel order <?= e($order['order_number']) ?>? This can&#039;t be undone.">
             <?= csrf_field() ?>
             <input type="hidden" name="order_id" value="<?= (int)$order['id'] ?>">
             <input type="hidden" name="back" value="<?= e($cancelBack) ?>">
-            <?php if (!empty($cancelPhone)): ?><input type="hidden" name="phone" value="<?= e($cancelPhone) ?>"><?php endif; ?>
             <div>
                 <label for="ccReason">Why are you cancelling?</label>
                 <select id="ccReason" name="reason" required>
@@ -72,11 +70,11 @@ $cbShipped = in_array($order['order_status'], ['shipped'], true) || ($shipment &
             </p>
             <div class="cc-actions">
                 <button type="submit" class="cc-go">Yes, cancel this order</button>
-                <button type="button" class="cc-keep" onclick="this.closest('details').open = false">Keep my order</button>
+                <button type="button" class="cc-keep" data-close-details>Keep my order</button>
             </div>
         </form>
     </details>
 <?php elseif ($cbShipped): ?>
     <p class="cancel-note">Your order is already on its way, so it can't be cancelled now. Once it arrives you can request a return from <b>My Orders</b> within <?= (int)return_window_days() ?> days.</p>
 <?php endif; ?>
-<script>if (location.hash === '#cancel') { var cc = document.getElementById('cancel'); if (cc) { cc.open = true; cc.scrollIntoView({ block: 'center' }); } }</script>
+<script<?= csp_nonce_attr() ?>>if (location.hash === '#cancel') { var cc = document.getElementById('cancel'); if (cc) { cc.open = true; cc.scrollIntoView({ block: 'center' }); } }</script>

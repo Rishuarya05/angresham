@@ -111,7 +111,7 @@ require_once ROOT_PATH . '/includes/admin-header.php';
                         <?php if (!$c['image_url']): ?><span class="badge warn no-dot">No photo</span><?php endif; ?>
                     </div>
                     <div class="row-actions">
-                        <a class="icon-action view" title="View on store" target="_blank" rel="noopener" href="<?= url('products/?category=' . rawurlencode($c['slug'])) ?>"><?= aico('eye', 16) ?></a>
+                        <a class="icon-action view" title="View on store" target="_blank" rel="noopener" href="<?= url(category_path((string)$c['slug'])) ?>"><?= aico('eye', 16) ?></a>
                         <a class="icon-action edit" title="Edit" href="<?= url('admin/categories/manage-categories.php?edit=' . (int)$c['id']) ?>"><?= aico('edit', 16) ?></a>
                         <form method="post" data-confirm="Delete “<?= e($c['name']) ?>”? Its <?= (int)$c['product_count'] ?> sarees stay in the catalogue, uncategorised."><?= csrf_field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int)$c['id'] ?>"><button class="icon-action danger" title="Delete"><?= aico('trash', 16) ?></button></form>
                     </div>

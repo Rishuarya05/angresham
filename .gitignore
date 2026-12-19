@@ -12,6 +12,9 @@ logs/*
 assets/uploads/*/*
 !assets/uploads/*/.gitkeep
 
+# Combined stylesheets are built on the live server from the source files (css_bundle())
+assets/css/bundle-*.css
+
 # Private notes with passwords (never commit them)
 docs/*PRIVATE*
 

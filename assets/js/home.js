@@ -23,8 +23,12 @@
 
     /* ---------- split hero headline into animated words ---------- */
     document.querySelectorAll('[data-split]').forEach(function (h) {
+        // Screen-reader-only words (.sr-only) are kept in the label but never animated onto the screen
+        var hidden = h.querySelector('.sr-only');
+        var label = h.textContent.trim();
+        if (hidden) hidden.remove();
         var words = h.textContent.trim().split(/\s+/);
-        h.setAttribute('aria-label', h.textContent.trim());
+        h.setAttribute('aria-label', label);
         h.innerHTML = words.map(function (w, i) {
             return '<span class="w" aria-hidden="true" style="--i:' + i + '"><span>' + w.replace(/[&<>"]/g, function (c) {
                 return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];

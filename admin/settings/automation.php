@@ -14,7 +14,7 @@ $numbers = [
     'auto_cart_reminder_hours' => [24, 0, 168],
     'low_stock_threshold'      => [3, 0, 100],
 ];
-$toggles = ['auto_payment_reminder', 'auto_book_shipment', 'auto_tracking_sync', 'auto_low_stock_email', 'auto_daily_digest', 'auto_approve_reviews'];
+$toggles = ['auto_backup', 'auto_payment_reminder', 'auto_book_shipment', 'auto_tracking_sync', 'auto_low_stock_email', 'auto_daily_digest', 'auto_approve_reviews'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!verify_csrf($_POST['csrf'] ?? '')) {
@@ -138,6 +138,10 @@ $refLink = function (array $r): string {
             <div class="setting-row">
                 <div class="sr-text"><b>Email me when stock runs low</b><span>One email the moment a sale takes a saree to the low-stock line, and another if it sells out.<?= $needMail ?></span></div>
                 <label class="switch"><input type="checkbox" name="auto_low_stock_email" <?= $on('auto_low_stock_email') ? 'checked' : '' ?>><span class="slider"></span></label>
+            </div>
+            <div class="setting-row">
+                <div class="sr-text"><b>Nightly database backup</b><span>Every night after 2 AM a full copy of the database is saved on the server (the last 7 are kept, never reachable from the web). Download them from the Launch checklist.</span></div>
+                <label class="switch"><input type="checkbox" name="auto_backup" <?= $on('auto_backup') ? 'checked' : '' ?>><span class="slider"></span></label>
             </div>
         </section>
 

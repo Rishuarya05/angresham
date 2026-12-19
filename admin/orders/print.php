@@ -41,7 +41,8 @@ log_activity('bulk', 'store', null, 'Printed ' . count($orders) . ' ' . ($type =
 <meta charset="UTF-8">
 <meta name="robots" content="noindex">
 <title><?= $type === 'slip' ? 'Packing slips' : 'Invoices' ?> (<?= count($orders) ?>) — <?= e($store) ?></title>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="<?= asset('css/fonts.css') ?>">
+<script src="<?= asset('js/actions.js') ?>" defer></script>
 <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: 'Jost', Arial, sans-serif; color: #2E1A1F; background: #EFE6D9; font-size: 13px; line-height: 1.5; }
@@ -85,7 +86,7 @@ log_activity('bulk', 'store', null, 'Printed ' . count($orders) . ' ' . ($type =
 </style>
 </head>
 <body>
-<div class="bar"><b><?= count($orders) ?> <?= $type === 'slip' ? 'packing slip' : 'invoice' ?><?= count($orders) === 1 ? '' : 's' ?> ready</b><a href="javascript:window.close()">Close</a><button onclick="window.print()">Print / Save as PDF</button></div>
+<div class="bar"><b><?= count($orders) ?> <?= $type === 'slip' ? 'packing slip' : 'invoice' ?><?= count($orders) === 1 ? '' : 's' ?> ready</b><a href="#" data-window-close>Close</a><button data-print>Print / Save as PDF</button></div>
 <?php foreach ($orders as $o):
     $items = $itemsBy[$o['id']] ?? [];
     $isCod = $o['gateway'] === 'cod';

@@ -65,9 +65,10 @@ $isCod = ($payment['payment_gateway'] ?? '') === 'cod';
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <script src="<?= asset('js/no-zoom.js') ?>" defer></script>
+    <script src="<?= asset('js/actions.js') ?>" defer></script>
 <meta name="robots" content="noindex">
 <title>Invoice <?= e($order['order_number']) ?> — <?= e($seller) ?></title>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="<?= asset('css/fonts.css') ?>">
 <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: 'Jost', Arial, sans-serif; color: #33161C; background: #F5ECDD; font-size: 13.5px; line-height: 1.55; padding: 24px 12px; }
@@ -108,7 +109,7 @@ $isCod = ($payment['payment_gateway'] ?? '') === 'cod';
 <body>
 <div class="actions">
     <a href="<?= url('orders/order-details.php?order=' . urlencode($order['order_number'])) ?>">← Back to order</a>
-    <button type="button" onclick="window.print()">Print / Save as PDF</button>
+    <button type="button" data-print>Print / Save as PDF</button>
 </div>
 <div class="sheet">
     <div class="top">

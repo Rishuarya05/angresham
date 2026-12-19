@@ -114,7 +114,7 @@ $opt = fn($a, $b) => (string)$a === (string)$b ? ' selected' : '';
         <button class="btn btn-primary" type="submit"><?= aico('check', 16) ?> <?= $isEdit ? 'Save changes' : 'Publish saree' ?></button>
     </div>
 </form>
-<script>
+<script<?= csp_nonce_attr() ?>>
 (function () {
     var s = document.getElementById('pfSell'), m = document.getElementById('pfMrp'), out = document.getElementById('pfDiscount');
     function upd() {

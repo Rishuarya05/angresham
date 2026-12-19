@@ -36,7 +36,7 @@ $logged = is_logged_in();
     <div class="drawer-section">
         <h4>Shop by Category</h4>
         <?php foreach ($drawer_cats as $c): ?>
-            <a class="d-link" href="<?= url('products/?category=' . e($c['slug'])) ?>">
+            <a class="d-link" href="<?= url(category_path((string)$c['slug'])) ?>">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M4 4c4 2 4 6 4 9s0 5-2 7c5 0 8-3 8-8 3 1 4 3 4 3s1-9-6-12c0 0-2 3-5 3 0-2-2-3-5-3 1 1 2 2 3 2"/></svg>
                 <?= e($c['name']) ?>
             </a>

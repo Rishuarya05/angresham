@@ -76,7 +76,7 @@ $admin_active     = 'products';
 $admin_subtitle   = $counts[''] . ' sarees in your catalogue · ' . $counts['active'] . ' live on the store';
 $admin_breadcrumb = [['Dashboard', url('admin/dashboard.php')], ['Products', null]];
 $admin_actions    = '<a class="btn btn-ghost" href="' . url('admin/products/export.php') . '">' . aico('download', 16) . ' Export CSV</a>'
-                  . '<button class="btn btn-ghost" type="button" onclick="document.getElementById(\'importBox\').hidden=!document.getElementById(\'importBox\').hidden">' . aico('upload', 16) . ' Import CSV</button>'
+                  . '<button class="btn btn-ghost" type="button" data-toggle-hidden="importBox">' . aico('upload', 16) . ' Import CSV</button>'
                   . '<a class="btn btn-outline" href="' . url('admin/categories/manage-categories.php') . '">' . aico('categories', 16) . ' Categories</a>'
                   . '<a class="btn btn-primary" href="' . url('admin/products/add-product.php') . '">' . aico('plus', 16) . ' Add saree</a>';
 $admin_help = [
@@ -98,7 +98,7 @@ $statusLabel = ['active' => ['Live', 'ok'], 'draft' => ['Draft', 'muted'], 'inac
         <label class="admin-search"><?= aico('search', 17) ?>
             <input type="search" name="q" value="<?= e($q) ?>" placeholder="Search by name, SKU, colour, fabric…">
         </label>
-        <select class="admin-select" name="cat" onchange="this.form.submit()">
+        <select class="admin-select" name="cat" data-auto-submit>
             <option value="">All categories</option>
             <?php foreach ($categories as $c): ?><option value="<?= (int)$c['id'] ?>" <?= $cat === (int)$c['id'] ? 'selected' : '' ?>><?= e($c['name']) ?></option><?php endforeach; ?>
             <option value="-1" <?= $cat === -1 ? 'selected' : '' ?>>— No category —</option>
@@ -166,14 +166,14 @@ Stock 0 shows "Sold out"; adding stock puts it back on sale and emails "Notify m
                         <form method="post" action="<?= url($back) ?>">
                             <?= csrf_field() ?><input type="hidden" name="action" value="toggle_status"><input type="hidden" name="id" value="<?= (int)$p['id'] ?>">
                             <label class="switch" title="<?= $live ? 'Hide from store' : 'Show on store' ?>">
-                                <input type="checkbox" <?= $live ? 'checked' : '' ?> onchange="this.form.submit()">
+                                <input type="checkbox" <?= $live ? 'checked' : '' ?> data-auto-submit>
                                 <span class="slider"></span>
                             </label>
                         </form>
                     </td>
                     <td>
                         <div class="row-actions">
-                            <a class="icon-action view" title="<?= $live ? 'View on store' : 'Preview (hidden from customers)' ?>" href="<?= url('products/product-details.php?id=' . (int)$p['id']) ?>" target="_blank" rel="noopener"><?= aico('eye', 16) ?></a>
+                            <a class="icon-action view" title="<?= $live ? 'View on store' : 'Preview (hidden from customers)' ?>" href="<?= url(product_path((int)$p['id'], $p['slug'] ?? null)) ?>" target="_blank" rel="noopener"><?= aico('eye', 16) ?></a>
                             <a class="icon-action edit" title="Edit" href="<?= url('admin/products/edit-product.php?id=' . (int)$p['id']) ?>"><?= aico('edit', 16) ?></a>
                             <form method="post" action="<?= url('admin/products/delete-product.php') ?>" data-confirm="Delete “<?= e($p['name']) ?>” permanently? Past orders keep their details.">
                                 <?= csrf_field() ?><input type="hidden" name="id" value="<?= (int)$p['id'] ?>">

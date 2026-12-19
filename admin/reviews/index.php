@@ -74,7 +74,7 @@ $badge = ['pending' => 'warn', 'approved' => 'ok', 'rejected' => 'bad'];
                 <b><?= str_repeat('★', (int)$r['rating']) ?><span style="opacity:.25"><?= str_repeat('★', 5 - (int)$r['rating']) ?></span></b>
                 <?php if ($r['title']): ?> · <b><?= e($r['title']) ?></b><?php endif; ?>
                 <span class="enq-meta">
-                    <a href="<?= url('products/product-details.php?id=' . (int)$r['product_id']) ?>#reviews" target="_blank" rel="noopener"><?= e($r['product_name']) ?></a>
+                    <a href="<?= url(product_path((int)$r['product_id'])) ?>#reviews" target="_blank" rel="noopener"><?= e($r['product_name']) ?></a>
                     · <?= e($r['full_name']) ?> (<?= e($r['email'] ?: 'no email') ?>) · <?= !empty($r['order_id']) ? '<b>✓ Verified buyer</b>' : 'Has not bought it' ?> · <?= e(date('d M Y', strtotime($r['created_at']))) ?>
                 </span>
             </div>

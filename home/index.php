@@ -59,7 +59,7 @@ try {
 } catch (Throwable $e) { $patrons = []; }
 
 $page_title    = 'AngResham — Grace in Every Drape | Premium Sarees';
-$page_desc     = 'Shop handpicked premium sarees online — pure silk, Banarasi, Kanjeevaram, wedding, party and everyday sarees. Free shipping above ' . money($freeShipAbove) . ', secure online payment and easy returns across India.';
+$page_desc     = 'Shop handpicked premium sarees online — silk, Banarasi, Kanjeevaram, wedding, party and everyday sarees. Free shipping above ' . money($freeShipAbove) . ', easy returns.';
 // Tells Google who the store is and that it has a search box
 $biz = business_info();
 $page_jsonld = [
@@ -69,13 +69,21 @@ $page_jsonld = [
          'url' => abs_url(''), 'logo' => abs_url('assets/images/icon-512.png'), 'image' => abs_url('assets/images/og-default.png'),
          'email' => $biz['email'] ?: null, 'telephone' => $biz['phone'] ?: null,
          'address' => $biz['address'] ? ['@type' => 'PostalAddress', 'streetAddress' => $biz['address'], 'addressCountry' => 'IN'] : null,
-         'sameAs' => array_values(array_filter([get_setting('instagram_url', ''), get_setting('facebook_url', ''), get_setting('youtube_url', ''), get_setting('pinterest_url', '')]))],
+         'sameAs' => array_values(array_filter([get_setting('instagram_url', ''), get_setting('facebook_url', ''), get_setting('youtube_url', ''), get_setting('pinterest_url', '')])),
+         // Who to contact and where the store sells — clear, consistent details help search engines and AI assistants trust the store
+         'areaServed' => ['@type' => 'Country', 'name' => 'India'], 'currenciesAccepted' => 'INR', 'paymentAccepted' => 'UPI, Credit Card, Debit Card, Net Banking, Wallet',
+         'contactPoint' => ($biz['email'] || $biz['phone']) ? array_filter(['@type' => 'ContactPoint', 'contactType' => 'customer service', 'areaServed' => 'IN',
+             'availableLanguage' => ['English', 'Hindi'], 'email' => $biz['email'] ?: null, 'telephone' => $biz['phone'] ?: null]) : null,
+         'hasMerchantReturnPolicy' => ['@type' => 'MerchantReturnPolicy', 'applicableCountry' => 'IN', 'merchantReturnLink' => abs_url('legal/return-refund-policy.php')]],
         ['@type' => 'WebSite', 'name' => $biz['brand'], 'url' => abs_url(''),
          'potentialAction' => ['@type' => 'SearchAction', 'target' => abs_url('search/') . '?q={search_term_string}', 'query-input' => 'required name=search_term_string']],
     ])),
 ];
 // drop empty fields so Google doesn't see nulls
 $page_jsonld['@graph'][0] = array_filter($page_jsonld['@graph'][0], fn($v) => $v !== null && $v !== []);
+// The first hero photo is the biggest thing on screen: ask for it early (it's a CSS background, found late otherwise)
+$ag_hero0 = trim((string)($heroBanners[0]['image_url'] ?? ''));
+$page_preload_image = ($ag_hero0 !== '' && strpos($ag_hero0, 'placeholder.php') === false) ? image_url($ag_hero0) : '';
 $page_css      = [asset('css/home.css')];
 $body_class    = 'page-home';
 $page_js       = [asset('js/home.js')];
@@ -127,7 +135,8 @@ require_once __DIR__ . '/../includes/header.php';
                         <svg viewBox="0 0 40 12" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M0 6h12"/><path d="M28 6h12"/><path d="M20 2l3 4-3 4-3-4z" fill="currentColor" stroke="none"/></svg>
                         <span>The AngResham Edit</span>
                     </span>
-                    <h1 class="hero-h1" data-split><?= e($b['title'] ?? 'Grace in Every Drape') ?></h1>
+                    <?php $htag = $i === 0 ? 'h1' : 'h2'; /* one <h1> per page: the first slide; it names what the store sells */ $htitle = (string)($b['title'] ?? 'Grace in Every Drape'); ?>
+                    <<?= $htag ?> class="hero-h1" data-split><?= e($htitle) ?><?php if ($i === 0 && stripos($htitle, 'saree') === false): ?><span class="sr-only"> — AngResham sarees online</span><?php endif; ?></<?= $htag ?>>
                     <p class="hero-sub"><?= e($b['subtitle'] ?? 'Handpicked sarees — from heirloom Banarasi silks to everyday handlooms.') ?></p>
                     <div class="hero-ctas">
                         <a href="<?= e($hlink) ?>" class="btn btn-primary btn-lux" data-magnetic>Shop Now
@@ -167,7 +176,7 @@ require_once __DIR__ . '/../includes/header.php';
             foreach ($cats as $k => $c):
                 $cimg  = trim((string)($c['image_url'] ?? ''));
                 $count = (int)$c['product_count']; ?>
-                <a class="cat-round reveal" href="<?= url('products/?category=' . rawurlencode($c['slug'])) ?>">
+                <a class="cat-round reveal" href="<?= url(category_path((string)$c['slug'])) ?>">
                     <span class="cr-ring">
                         <span class="cr-disc ca--<?= $tones[$k % count($tones)] ?><?= $cimg !== '' ? ' has-photo' : '' ?>">
                             <?php if ($cimg !== ''): ?>
@@ -230,7 +239,7 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="occ-grid occ-n<?= count($occasions) ?>">
             <?php foreach ($occasions as $k => [$title, $caption, $slug, $tone]):
                 $cimg = trim((string)($catBySlug[$slug]['image_url'] ?? '')); ?>
-                <a class="occ-tile occ--<?= e($tone) ?><?= $cimg !== '' ? ' has-photo' : '' ?>" href="<?= url('products/?category=' . rawurlencode($slug)) ?>" data-curtain data-tilt>
+                <a class="occ-tile occ--<?= e($tone) ?><?= $cimg !== '' ? ' has-photo' : '' ?>" href="<?= url(category_path((string)$slug)) ?>" data-curtain data-tilt>
                     <?php if ($cimg !== ''): ?>
                         <span class="occ-photo" style="background-image:url('<?= e(image_url($cimg, $title, $k + 20)) ?>')"></span>
                     <?php else: ?>
@@ -334,7 +343,7 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="bridal-art">
             <?php if ($bridal): ?>
                 <?php foreach ($bridal as $i => $bp): ?>
-                    <a class="bridal-frame bf-<?= $i + 1 ?>" href="<?= url('products/product-details.php?id=' . (int)$bp['id']) ?>" data-curtain data-parallax="<?= [0.05, -0.04, 0.08][$i] ?>">
+                    <a class="bridal-frame bf-<?= $i + 1 ?>" href="<?= url(product_path((int)$bp['id'], $bp['slug'] ?? null)) ?>" data-curtain data-parallax="<?= [0.05, -0.04, 0.08][$i] ?>">
                         <img src="<?= e(image_url($bp['primary_image'] ?? '', $bp['name'], (int)$bp['id'])) ?>" alt="<?= e($bp['name']) ?>" loading="lazy">
                         <span class="bf-cap"><?= e($bp['name']) ?><b><?= money($bp['selling_price']) ?></b></span>
                     </a>
@@ -362,7 +371,7 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="sv-row" data-sv-row>
             <?php foreach ($videos as $v):
                 $vp     = $v['p'];
-                $vpUrl  = url('products/product-details.php?id=' . (int)$vp['id']);
+                $vpUrl  = url(product_path((int)$vp['id'], $vp['slug'] ?? null));
                 $vCover = $v['poster'] !== '' ? url($v['poster']) : image_url($vp['primary_image'] ?? '', $vp['name'], (int)$vp['id']);
                 $vSold  = ($vp['status'] ?? '') === 'out_of_stock' || (int)($vp['stock_quantity'] ?? 0) <= 0;
                 $vKind  = $v['link'] !== '' ? video_link_kind($v['link']) : ''; ?>
@@ -440,7 +449,7 @@ require_once __DIR__ . '/../includes/header.php';
                     <blockquote><?= e(mb_strimwidth((string)$r['body'], 0, 220, '…')) ?></blockquote>
                     <figcaption>
                         <span><?= e(reviewer_name((string)$r['full_name'])) ?><?= !empty($r['order_id']) ? ' · Verified buyer' : '' ?></span>
-                        <a href="<?= url('products/product-details.php?id=' . (int)$r['product_id']) ?>"><?= e($r['product_name']) ?></a>
+                        <a href="<?= url(product_path((int)$r['product_id'])) ?>"><?= e($r['product_name']) ?></a>
                     </figcaption>
                 </figure>
             <?php endforeach; ?>

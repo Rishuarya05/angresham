@@ -2,8 +2,8 @@
 /** AngResham — Our Story (linked as "Our Story" in the menu and footer). */
 require_once __DIR__ . '/../config/config.php';
 
-$page_title     = 'Our Story — The Art of Tradition, Woven with Elegance';
-$page_desc      = 'Yasir Linen Fabrics, Bhagalpur, Bihar — manufacturers and suppliers of Bhagalpuri linen, tussar silk and premium suit fabrics. Tradition in every thread, elegance in every fabric.';
+$page_title     = 'Our Story — AngResham, Sarees from Bhagalpur';
+$page_desc      = 'AngResham is the saree house of Yasir Linen Fabrics, Bhagalpur, Bihar — handpicked Bhagalpuri linen, tussar silk and festive sarees, shipped across India.';
 $page_css       = [url('legal/about.css')];
 $active_nav     = '';
 $header_variant = 'title';
@@ -35,10 +35,10 @@ $ic = [
             <div class="story-copy">
                 <span class="lx-eyebrow">Our Story</span>
                 <h2 data-split-reveal>The Art of Tradition, <em>Woven with Elegance</em></h2>
-                <p class="story-lead">Welcome to <b>Yasir Linen Fabrics</b>, where tradition meets timeless elegance.</p>
-                <p>Based in the textile-rich city of Bhagalpur, Bihar, we are manufacturers and suppliers of beautiful linen collections, tussar silk collections, and premium suit fabrics. Our journey is inspired by the rich textile heritage of Bhagalpur and our passion for bringing traditional Indian fabrics closer to people who appreciate quality, beauty, and craftsmanship.</p>
-                <p>We believe that every fabric tells a story. From the delicate texture of linen to the graceful charm of tussar silk, our collections are carefully selected to bring elegance and sophistication to every wardrobe.</p>
-                <span class="story-place"><?= $ic['pin'] ?> Bhagalpur, Bihar · Manufacturer &amp; Supplier</span>
+                <p class="story-lead">Welcome to <b>AngResham</b> — the saree house of <b>Yasir Linen Fabrics</b>, where tradition meets timeless elegance.</p>
+                <p>Yasir Linen Fabrics is a manufacturer and supplier based in the textile-rich city of Bhagalpur, Bihar. AngResham is our online home for sarees: Bhagalpuri linen, tussar silk and sarees for every celebration, chosen by hand and sent straight to you. Our journey is inspired by the rich textile heritage of Bhagalpur and our passion for bringing traditional Indian fabrics closer to people who appreciate quality, beauty, and craftsmanship.</p>
+                <p>We believe that every fabric tells a story. From the delicate texture of linen to the graceful charm of tussar silk, every AngResham saree is carefully selected to bring elegance to the moments that matter.</p>
+                <span class="story-place"><?= $ic['pin'] ?> Bhagalpur, Bihar · AngResham by Yasir Linen Fabrics</span>
             </div>
             <figure class="story-quote" data-inview>
                 <?= lx_mandala('story-mandala') ?>
@@ -60,8 +60,8 @@ $ic = [
                 <h2 data-split-reveal>Our <em>Journey</em></h2>
             </div>
             <div class="sb-body">
-                <p>At Yasir Linen Fabrics, our journey began with a simple vision — to make beautiful, quality fabrics accessible to customers who value traditional textiles and timeless designs.</p>
-                <p>As a manufacturer and supplier, we work to bring together the beauty of traditional Indian fabrics and the preferences of today's customers. Our collections are designed to inspire creativity, whether you are choosing fabric for everyday wear, festive occasions, or special celebrations.</p>
+                <p>At Yasir Linen Fabrics, our journey began with a simple vision — to make beautiful, quality sarees and fabrics accessible to customers who value traditional textiles and timeless designs.</p>
+                <p>As a manufacturer and supplier, we work to bring together the beauty of traditional Indian fabrics and the preferences of today's customers. AngResham brings that work online, whether you are choosing a saree for everyday wear, festive occasions or a wedding.</p>
             </div>
         </div>
     </div>
@@ -79,20 +79,20 @@ $ic = [
             <article class="offer-card" data-inview>
                 <span class="oc-num">01</span>
                 <span class="oc-ic"><?= $ic['linen'] ?></span>
-                <h3>Bhagalpuri Linen Collections</h3>
-                <p>Elegant fabrics with beautiful textures and timeless appeal.</p>
+                <h3>Bhagalpuri Linen Sarees</h3>
+                <p>Light, breathable sarees with beautiful textures and timeless appeal.</p>
             </article>
             <article class="offer-card" data-inview>
                 <span class="oc-num">02</span>
                 <span class="oc-ic"><?= $ic['silk'] ?></span>
-                <h3>Tussar Silk Collections</h3>
-                <p>Traditional silk fabrics known for their natural beauty and graceful appearance.</p>
+                <h3>Tussar Silk Sarees</h3>
+                <p>Bhagalpur's famous silk, known for its natural sheen and graceful drape.</p>
             </article>
             <article class="offer-card" data-inview>
                 <span class="oc-num">03</span>
                 <span class="oc-ic"><?= $ic['suit'] ?></span>
-                <h3>Suit Fabrics</h3>
-                <p>A variety of fabrics for creating stylish and elegant outfits.</p>
+                <h3>Sarees for Every Occasion</h3>
+                <p>Festive, party and bridal sarees, chosen piece by piece for the days you will remember.</p>
             </article>
         </div>
     </div>
@@ -106,15 +106,15 @@ $ic = [
                 <span class="pv-ic"><?= $ic['heart'] ?></span>
                 <span class="lx-eyebrow">What you can count on</span>
                 <h2>Our <em>Promise</em></h2>
-                <p>At Yasir Linen Fabrics, we believe in building lasting relationships through quality products, customer satisfaction, and trust.</p>
-                <p>Every customer is an important part of our journey. We are committed to offering beautiful fabric collections that celebrate Indian textile traditions while helping you create your own unique style.</p>
+                <p>At AngResham, we believe in building lasting relationships through quality products, customer satisfaction, and trust.</p>
+                <p>Every customer is an important part of our journey. We are committed to offering beautiful sarees that celebrate Indian textile traditions while helping you create your own unique style.</p>
             </article>
             <article class="pv-card pv-dark" data-inview>
                 <?= lx_mandala('pv-mandala') ?>
                 <span class="pv-ic"><?= $ic['globe'] ?></span>
                 <span class="lx-eyebrow">Where we are headed</span>
                 <h2>Our <em>Vision</em></h2>
-                <p>Our vision is to share the beauty of Bhagalpur's textile heritage with customers across India and beyond, making Yasir Linen Fabrics a trusted destination for elegant and traditional fabric collections.</p>
+                <p>Our vision is to share the beauty of Bhagalpur's textile heritage with customers across India and beyond, making AngResham a trusted destination for elegant, traditional sarees.</p>
             </article>
         </div>
     </div>
@@ -124,8 +124,8 @@ $ic = [
 <section class="story-sign">
     <div class="container">
         <div class="ss-inner" data-inview>
-            <span class="ss-brand">Yasir Linen Fabrics</span>
-            <p class="ss-line" data-split-reveal>Tradition in Every Thread, <em>Elegance in Every Fabric.</em></p>
+            <span class="ss-brand">AngResham · by Yasir Linen Fabrics</span>
+            <p class="ss-line" data-split-reveal>Tradition in Every Thread, <em>Elegance in Every Drape.</em></p>
             <div class="ss-ctas">
                 <a class="btn btn-gold" href="<?= url('products/') ?>">Explore the collection</a>
                 <a class="btn ss-ghost" href="<?= url('legal/contact.php') ?>">Contact us</a>

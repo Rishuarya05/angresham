@@ -143,7 +143,7 @@ include __DIR__ . '/../includes/page-hero.php';
             <?php endif; ?>
             <?= wa_help_link('Hello AngResham, I need help with order ' . $order['order_number'] . '.', 'WhatsApp Help', 'btn btn-outline btn-sm', 'Get Help') ?>
             <?php if (customer_can_cancel($order, $shipment ?: null)): ?>
-                <a class="btn btn-outline btn-sm" style="color:#B3324A;border-color:#E6B0AA;" href="#cancel" onclick="var d=document.getElementById('cancel');if(d){d.open=true;}">Cancel order</a>
+                <a class="btn btn-outline btn-sm" style="color:#B3324A;border-color:#E6B0AA;" href="#cancel" data-open-details="cancel">Cancel order</a>
             <?php endif; ?>
         </div>
     </div>

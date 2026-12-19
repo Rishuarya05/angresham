@@ -36,7 +36,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($new !== $confirm) {
             $errors[] = 'The two new passwords don\'t match.';
         } else {
-            db()->prepare("UPDATE users SET password_hash = ? WHERE id = ?")->execute([password_hash($new, PASSWORD_DEFAULT), $user['id']]);
+            $newHash = password_hash($new, PASSWORD_DEFAULT);
+            db()->prepare("UPDATE users SET password_hash = ? WHERE id = ?")->execute([$newHash, $user['id']]);
+            $_SESSION['user_mark'] = user_session_mark($newHash);   // this browser stays in; every other one is signed out
             // Any outstanding reset links stop working once the password is changed here.
             db()->prepare("UPDATE user_tokens SET used_at = NOW() WHERE user_id = ? AND purpose = 'reset_password' AND used_at IS NULL")->execute([$user['id']]);
             session_regenerate_id(true);

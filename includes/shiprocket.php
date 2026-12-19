@@ -81,6 +81,27 @@ function sr_serviceability(string $pickupPin, string $deliveryPin, float $weight
 }
 
 /**
+ * Can a courier deliver to this pincode? true / false, or null when we can't tell (Shiprocket not
+ * connected, or no answer) — callers then let the order through. Shares the one-day answer cache
+ * with shipment/check-serviceability.php, so checkout rarely calls Shiprocket at all.
+ */
+function sr_pincode_serviceable(string $pincode): ?bool {
+    $pincode = preg_replace('/\D/', '', $pincode);
+    $cfg = sr_config();
+    if (strlen($pincode) !== 6 || !sr_active() || ($cfg['pickup_pincode'] ?? '') === '') { return null; }
+    $cacheFile = ROOT_PATH . '/logs/limits/pin-' . $pincode . '.json';
+    $cached = is_file($cacheFile) && filemtime($cacheFile) > time() - 86400 ? json_decode((string)@file_get_contents($cacheFile), true) : null;
+    if (is_array($cached) && array_key_exists('serviceable', $cached) && $cached['serviceable'] !== null) { return (bool)$cached['serviceable']; }
+    try {
+        [$code, $resp] = sr_serviceability((string)$cfg['pickup_pincode'], $pincode, (float)$cfg['default_weight'], false);
+    } catch (Throwable $e) { return null; }
+    if ($code !== 200) { return null; }
+    $ok = !empty($resp['data']['available_courier_companies']);
+    @file_put_contents($cacheFile, json_encode(['serviceable' => $ok, 'message' => $ok ? 'Delivery available to ' . $pincode . '.' : 'Sorry, delivery is currently unavailable for ' . $pincode . '.']), LOCK_EX);
+    return $ok;
+}
+
+/**
  * Create a Shiprocket order + shipment for a confirmed local order and persist
  * shipment details. Returns the shipments row id, or null on failure.
  */

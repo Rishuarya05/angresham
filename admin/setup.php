@@ -98,7 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $cache['admin_store_login'] = '1';
             $st = $pdo->prepare("SELECT * FROM admin_users WHERE id = ?");
             $st->execute([$adminId]);
-            login_admin($st->fetch());
+            admin_complete_login($st->fetch());   // whoever ran setup proved it already (setup code on a live server)
             log_activity('admin_setup', 'admin', $adminId, 'Admin account set up from the one-time setup page (' . $email . ')', 'admin');
             $_SESSION['admin_flash'] = ['ok', 'Your admin account is ready. From now on, sign in from the store\'s Login page with ' . $email . ' and your new password.'];
             redirect('admin/dashboard.php');
@@ -112,12 +112,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <script src="<?= asset('js/no-zoom.js') ?>" defer></script>
+    <script src="<?= asset('js/actions.js') ?>" defer></script>
     <meta name="robots" content="noindex, nofollow">
     <meta name="theme-color" content="#3A0812">
     <title>Set up your admin account — AngResham</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="<?= asset('css/fonts.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/main.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/admin.css') ?>">
 </head>
@@ -160,14 +159,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="form-field al-pass">
                     <label for="pw">New password <small>(at least 8 characters)</small></label>
                     <input id="pw" type="password" name="password" autocomplete="new-password" minlength="8" required>
-                    <button type="button" class="al-eye" aria-label="Show password" onclick="var i=document.getElementById('pw');i.type=i.type==='password'?'text':'password';this.classList.toggle('on')">
+                    <button type="button" class="al-eye" aria-label="Show password" data-toggle-pass="pw">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
                     </button>
                 </div>
                 <div class="form-field al-pass">
                     <label for="pw2">Type the password again</label>
                     <input id="pw2" type="password" name="password2" autocomplete="new-password" minlength="8" required>
-                    <button type="button" class="al-eye" aria-label="Show password" onclick="var i=document.getElementById('pw2');i.type=i.type==='password'?'text':'password';this.classList.toggle('on')">
+                    <button type="button" class="al-eye" aria-label="Show password" data-toggle-pass="pw2">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
                     </button>
                 </div>

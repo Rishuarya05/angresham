@@ -28,6 +28,11 @@ AddDefaultCharset UTF-8
     RewriteRule ^robots\.txt$ robots.php [L]
     RewriteRule ^sitemap\.xml$ sitemap.php [L]
     RewriteRule ^llms\.txt$ llms.php [L]
+    RewriteRule ^llms-full\.txt$ llms.php?full=1 [L]
+    RewriteRule ^feed/google\.xml$ feed.php [L]
+    # Readable product and category addresses (product_path() / category_path() in includes/functions.php)
+    RewriteRule ^saree/([a-z0-9-]+)/?$ products/product-details.php?slug=$1 [L,QSA]
+    RewriteRule ^sarees/([a-z0-9-]+)/?$ products/index.php?category=$1 [L,QSA]
     # Unknown pages (not static assets) → 404.php
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d

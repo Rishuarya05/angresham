@@ -15,7 +15,7 @@
 <ul>
     <li>To process, ship and deliver your orders, and send order, shipping, cancellation and refund updates.</li>
     <li>To handle returns, refunds, reviews and customer support.</li>
-    <li>To send service emails you would expect, such as a reminder about items left in your bag or a request to review a delivered order. You can ask us to stop these at any time.</li>
+    <li>To send service emails you would expect, such as a reminder about items left in your bag or a request to review a delivered order. Every such email has a one-click <em>Stop these emails</em> link, and you can also ask us to stop them at any time.</li>
     <li>To send our newsletter — only if you subscribed, and every email can be unsubscribed in one click.</li>
     <li>To prevent fraud, keep the website secure, and meet our legal, tax and accounting obligations.</li>
 </ul>
@@ -31,7 +31,7 @@
 </ul>
 
 <h2>Cookies &amp; browser storage</h2>
-<p>We use one essential cookie to keep you signed in and keep checkout secure. Your bag, wishlist and recently viewed sarees are saved in your own browser's storage so they are there when you come back. We do <strong>not</strong> use advertising or third-party tracking cookies. You can clear these at any time from your browser settings; the site will still work, but your bag will be emptied.</p>
+<p>We use one essential cookie to keep you signed in and keep checkout secure, and your bag and wishlist are saved in your own browser's storage so they are there when you come back. With your consent, we also remember the sarees you recently viewed and your recent searches. We do <strong>not</strong> use advertising or third-party tracking cookies. Our <a href="<?= url('legal/cookie-policy.php') ?>">Cookie Policy</a> lists each one, and you can change your choice at any time with <a href="#" data-cookie-settings>Cookie settings</a>.</p>
 
 <h2>How long we keep it</h2>
 <p>Order and invoice records are kept for as long as Indian tax and accounting laws require (currently up to 8 years). Account details are kept while your account is active. Contact-form messages and marketing preferences are deleted when no longer needed. When data is no longer required, we delete or anonymise it.</p>
@@ -47,7 +47,7 @@
     <li>Withdraw consent for optional messages such as the newsletter.</li>
     <li>Raise a complaint with our Grievance Officer (below), and, if unresolved, with the Data Protection Board of India.</li>
 </ul>
-<p>To use any of these rights, write to <a href="mailto:<?= e($biz['grievance_email'] ?: $biz['email']) ?>"><?= e($biz['grievance_email'] ?: $biz['email']) ?></a>. We may ask you to confirm your identity first.</p>
+<p>To use any of these rights, write to <a href="mailto:<?= e($biz['grievance_email'] ?: $biz['email']) ?>"><?= e($biz['grievance_email'] ?: $biz['email']) ?></a>. We may ask you to confirm your identity first. We acknowledge every request within 48 hours and complete it within 30 days; a deleted account cannot be restored.</p>
 
 <h2>Children</h2>
 <p>This website is meant for adults. If you are under 18, please use it with a parent or guardian's consent. We do not knowingly collect data from children.</p>

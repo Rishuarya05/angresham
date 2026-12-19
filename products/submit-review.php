@@ -13,12 +13,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$_POST && (int)($_SERVER['CONTENT_
     $_SESSION['review_flash'] = ['bad', 'Those photos were too big to upload together. Please add fewer or smaller photos.'];
     $ref = (string)($_SERVER['HTTP_REFERER'] ?? '');
     $pid = preg_match('/[?&]id=(\d+)/', $ref, $m) ? (int)$m[1] : 0;
-    redirect($pid ? 'products/product-details.php?id=' . $pid . '#reviews' : 'products/');
+    redirect($pid ? product_path($pid) . '#reviews' : 'products/');
 }
 
 $productId = (int)($_POST['product_id'] ?? 0);
-$back = 'products/product-details.php?id=' . $productId . '#reviews';
-require_login('products/product-details.php?id=' . $productId);
+$back = product_path($productId) . '#reviews';
+require_login(product_path($productId));
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !verify_csrf($_POST['csrf'] ?? '')) { redirect($back); }
 

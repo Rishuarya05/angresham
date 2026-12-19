@@ -154,16 +154,15 @@ $pageIcon = $admin_active === 'add' ? 'add' : ($admin_active ?: 'dashboard');
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <script src="<?= asset('js/no-zoom.js') ?>" defer></script>
+    <script src="<?= asset('js/actions.js') ?>" defer></script>
     <meta name="theme-color" content="#3A0812">
     <meta name="robots" content="noindex, nofollow">
     <meta name="csrf" content="<?= e(csrf_token()) ?>">
     <title><?= e($admin_title) ?> — AngResham Admin</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="<?= asset('css/fonts.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/main.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/admin.css') ?>">
-    <script>window.AG_BASE = "<?= e(rtrim(BASE_URL, '/')) ?>"; window.AG_IMG = <?php $ip = image_preset(); echo json_encode(['max' => $ip['max'], 'q' => $ip['q'] / 100]); ?>; try { if (localStorage.getItem('ag_admin_rail') === '1' && matchMedia('(min-width:1100px)').matches) document.documentElement.classList.add('rail'); } catch (e) {}</script>
+    <script<?= csp_nonce_attr() ?>>window.AG_BASE = "<?= e(rtrim(BASE_URL, '/')) ?>"; window.AG_IMG = <?php $ip = image_preset(); echo json_encode(['max' => $ip['max'], 'q' => $ip['q'] / 100]); ?>; try { if (localStorage.getItem('ag_admin_rail') === '1' && matchMedia('(min-width:1100px)').matches) document.documentElement.classList.add('rail'); } catch (e) {}</script>
 </head>
 <body class="admin">
 <a class="skip-link" href="#adminContent">Skip to content</a>
@@ -268,7 +267,7 @@ $pageIcon = $admin_active === 'add' ? 'add' : ($admin_active ?: 'dashboard');
         </details>
     <?php endif; ?>
     <?php if ($adminFlash): ?>
-        <div class="alert <?= e($adminFlash[0]) ?> flash" role="status"><?= aico($adminFlash[0] === 'ok' ? 'check' : 'alert', 18) ?><span><?= e($adminFlash[1]) ?></span><button type="button" class="alert-x" aria-label="Dismiss" onclick="this.parentNode.remove()">&times;</button></div>
+        <div class="alert <?= e($adminFlash[0]) ?> flash" role="status"><?= aico($adminFlash[0] === 'ok' ? 'check' : 'alert', 18) ?><span><?= e($adminFlash[1]) ?></span><button type="button" class="alert-x" aria-label="Dismiss" data-remove-parent>&times;</button></div>
     <?php endif; ?>
     <?php if ($dbPending): ?>
         <form method="post" action="<?= url('admin/settings/launch.php') ?>" class="alert warn db-update">

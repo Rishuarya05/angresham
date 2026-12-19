@@ -52,7 +52,7 @@
     display: flex; align-items: center; justify-content: space-between;
     gap: 12px; margin-bottom: 13px;
 }
-.suggest-head h3 {
+.suggest-head h2 {
     display: inline-flex; align-items: center; gap: 9px;
     font-family: var(--font-display); font-size: 1.25rem; font-weight: 600;
 }
@@ -101,5 +101,5 @@
 /* ---------- Desktop ---------- */
 @media (min-width: 900px) {
     .search-row { margin-bottom: 10px; }
-    .suggest-head h3 { font-size: 1.4rem; }
+    .suggest-head h2 { font-size: 1.4rem; }
 }

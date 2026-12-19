@@ -36,7 +36,7 @@ $header_variant = 'back';
 $header_note    = 'Secure Checkout';
 require_once __DIR__ . '/../includes/header.php';
 ?>
-<script>window.AG_RZP_KEY = "<?= e($razorpay['key_id']) ?>";</script>
+<script<?= csp_nonce_attr() ?>>window.AG_RZP_KEY = "<?= e($razorpay['key_id']) ?>";</script>
 <?php
 $ph_title   = 'Secure';
 $ph_accent  = 'Checkout';

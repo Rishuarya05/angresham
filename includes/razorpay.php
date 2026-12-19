@@ -74,6 +74,15 @@ function rzp_confirm_payment(string $paymentId, string $rzpOrderId): string {
     [$code, $p] = rzp_api('GET', $path);
     if ($code !== 200 || !is_array($p)) { return in_array($code, [400, 404], true) ? 'failed' : 'unknown'; }
     if (($p['order_id'] ?? '') !== $rzpOrderId) { return 'failed'; }
+    // Belt and braces: the money Razorpay holds must be exactly what we asked for this Razorpay order.
+    $want = db()->prepare("SELECT amount, order_id FROM payments WHERE razorpay_order_id = ? ORDER BY id DESC LIMIT 1");
+    $want->execute([$rzpOrderId]);
+    if (($w = $want->fetch()) && (int)round((float)$w['amount'] * 100) !== (int)($p['amount'] ?? -1)) {
+        if (function_exists('log_activity')) {
+            log_activity('payment_amount_mismatch', 'order', (int)$w['order_id'], 'Payment ' . $paymentId . ' is for ' . money(((int)($p['amount'] ?? 0)) / 100) . ' but the order needs ' . money((float)$w['amount']) . ' — not accepted', 'system');
+        }
+        return 'failed';
+    }
     if (($p['status'] ?? '') === 'authorized') {
         rzp_api('POST', $path . '/capture', ['amount' => (int)$p['amount'], 'currency' => $p['currency'] ?? 'INR']);
         [$code, $p] = rzp_api('GET', $path);          // also right when another request captured it at the same moment
