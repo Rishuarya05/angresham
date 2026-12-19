@@ -507,7 +507,7 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 /* ---------- Empty state ---------- */
 .empty-state { text-align: center; padding: 60px 20px; }
 .empty-state .emoji { font-size: 46px; color: var(--rose-gold); }
-.empty-state h3 { font-size: 1.5rem; margin: 12px 0 6px; }
+.empty-state h3, .empty-state h2 { font-size: 1.5rem; margin: 12px 0 6px; }
 .empty-state p { color: var(--muted); margin-bottom: 18px; }
 
 /* ---------- Reveal animation ---------- */

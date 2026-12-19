@@ -136,7 +136,15 @@ if ($rating['count'] > 0) {
 $page_jsonld = $jsonLd;
 
 $page_title     = $product['name'] . ' — AngResham';
-$page_desc      = $product['short_description'] ?: ('Buy ' . $product['name'] . ' at AngResham.');
+// Search-result description: the saree's own short text, filled out to a useful snippet length (~150 chars)
+$page_desc = trim(preg_replace('/\s+/', ' ', (string)$product['short_description']));
+if ($page_desc === '') { $page_desc = 'Buy the ' . $product['name'] . ' online at AngResham.'; }
+if (mb_strlen($page_desc) < 110) {
+    $kind = trim(implode(' ', array_filter([(string)$product['color'], (string)$product['fabric']])));
+    $page_desc = rtrim($page_desc, '. ') . '. ' . ($kind !== '' ? ucfirst($kind) . ' saree for ' : 'Saree for ')
+               . money($product['selling_price']) . ' — secure online payment and delivery across India.';
+}
+$page_desc = mb_strimwidth($page_desc, 0, 160, '…');
 $page_css       = [url('products/product.css')];
 $page_js        = [url('products/product.js'), url('products/review-photos.js')];
 $active_nav     = 'shop';
@@ -244,7 +252,7 @@ $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
                         <?= csrf_field() ?>
                         <input type="hidden" name="product_id" value="<?= $id ?>">
                         <div aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
-                        <h4><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg> Notify me when it's back</h4>
+                        <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg> Notify me when it's back</h2>
                         <?php if ($alertFlash): ?><p class="notify-msg <?= e($alertFlash[0]) ?>"><?= e($alertFlash[1]) ?></p><?php endif; ?>
                         <div class="pd-inline">
                             <input type="email" name="email" value="<?= e($alertEmail) ?>" placeholder="Your email" required autocomplete="email">

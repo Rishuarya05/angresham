@@ -34,6 +34,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $so = $su === '' ? '' : clean_origin(preg_match('#^https?://#i', $su) ? $su : 'https://' . $su);
     if ($su !== '' && $so === '') { $warn[] = 'That website address doesn\'t look right — it was not changed.'; }
     else { set_setting('site_url', $so, 'text', 'general'); }
+    // Google Search Console "HTML tag" verification: accept the whole <meta …> tag or just its code
+    $gsc = trim((string)($_POST['google_site_verification'] ?? ''));
+    if (preg_match('/content\s*=\s*["\']([^"\']+)["\']/i', $gsc, $gm)) { $gsc = $gm[1]; }
+    if ($gsc !== '' && !preg_match('/^[A-Za-z0-9_-]{10,100}$/', $gsc)) { $warn[] = 'That Search Console code doesn\'t look right — paste the HTML tag Google shows you. It was not changed.'; }
+    else { set_setting('google_site_verification', $gsc, 'text', 'general'); }
     // Business identity shown on Contact, Terms and Privacy (required for Indian e-commerce + Razorpay activation)
     set_setting('legal_business_name', trim($_POST['legal_business_name'] ?? ''), 'text', 'legal');
     $bp = preg_replace('/[^\d+ ]/', '', (string)($_POST['business_phone'] ?? ''));
@@ -72,6 +77,8 @@ $waSet = whatsapp_configured();
                 <small class="hint"><?= $waSet ? 'WhatsApp buttons are live on the store.' : 'WhatsApp buttons stay hidden until a real number is saved.' ?></small></div>
             <div class="form-field"><label>Website address</label><input name="site_url" value="<?= e(get_setting('site_url', '')) ?>" placeholder="https://www.yourdomain.com" inputmode="url">
                 <small class="hint">Your real domain. Links in emails (password reset, orders) and on Google always use it. On the live site it fills itself in.</small></div>
+            <div class="form-field"><label>Google Search Console code</label><input name="google_site_verification" value="<?= e(get_setting('google_site_verification', '')) ?>" placeholder='<meta name="google-site-verification" content="…">' autocomplete="off">
+                <small class="hint">In Search Console choose <b>URL prefix</b> → <b>HTML tag</b>, paste the tag here, save, then press Verify. (A <b>Domain</b> property verified through your domain's DNS needs nothing here.)</small></div>
         </div>
     </div>
 

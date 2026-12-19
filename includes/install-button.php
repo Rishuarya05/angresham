@@ -20,7 +20,7 @@ $siteName = get_setting('site_name', 'AngResham');
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg>
         </button>
         <img class="ai-sheet-icon" src="<?= asset('images/icon-180.png') ?>" alt="" width="64" height="64">
-        <h3 id="aiSheetTitle">Install <?= e($siteName) ?></h3>
+        <h2 id="aiSheetTitle">Install <?= e($siteName) ?></h2>
         <p class="ai-sheet-sub">Add the app to your Home Screen — it opens full screen, like any other app.</p>
         <ol class="ai-steps">
             <li><span class="ai-step-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg></span>

@@ -65,7 +65,7 @@ $supportEmail = get_setting('support_email', 'support@angresham.com');
 
 <div class="contact-grid">
     <div class="contact-card">
-        <h3>Reach AngResham</h3>
+        <h2>Reach AngResham</h2>
         <?php $biz = business_info(); ?>
         <div class="contact-item"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M3 9h18"/><path d="M9 20v-6h6v6"/></svg></span><div><strong><?= e($biz['legal_name'] ?: $biz['brand']) ?></strong><br><span style="color:var(--muted);font-size:13px;">Premium Saree Boutique<?= $biz['gstin'] ? ' · GSTIN ' . e($biz['gstin']) : '' ?></span></div></div>
         <?php if ($biz['address']): ?>
@@ -85,7 +85,7 @@ $supportEmail = get_setting('support_email', 'support@angresham.com');
     </div>
 
     <div class="contact-card">
-        <h3>Send a Message</h3>
+        <h2>Send a Message</h2>
         <?php if ($sent): ?>
             <div class="alert ok" style="background:#e8f5ec;color:#2e7d4f;padding:12px;border-radius:12px;">Thank you! Your message has been received. We'll get back to you shortly. For a faster response, message us on <a href="<?= e(whatsapp_link('Hello AngResham, I just submitted a contact form.')) ?>" target="_blank" rel="noopener" style="color:#2e7d4f;text-decoration:underline;">WhatsApp</a>.</div>
         <?php else: ?>

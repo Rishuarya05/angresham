@@ -194,7 +194,7 @@
 /* ---------- Ornamental empty state ---------- */
 .empty-ornate { text-align: center; padding: 44px 22px; background: var(--white); border: 1px solid var(--line); border-radius: var(--radius); }
 .empty-ornate .art { width: 96px; height: 96px; margin: 0 auto 14px; color: var(--rose-gold); }
-.empty-ornate h3 { font-size: 1.5rem; margin-bottom: 6px; }
+.empty-ornate h3, .empty-ornate h2 { font-size: 1.5rem; margin-bottom: 6px; }
 .empty-ornate p { color: var(--muted); margin-bottom: 18px; }
 
 /* ---------- Buttons: extra variants ---------- */
@@ -267,7 +267,7 @@ body.ag-install-on .wa-float { translate: 0 -58px; }
 .ai-sheet-close { position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(110, 17, 36, .07); color: var(--maroon); cursor: pointer; }
 .ai-sheet-close svg { width: 16px; height: 16px; }
 .ai-sheet-icon { width: 64px; height: 64px; border-radius: 16px; margin: 0 auto 10px; display: block; box-shadow: 0 10px 24px -10px rgba(76, 11, 24, .5); }
-.ai-sheet-card h3 { font-family: var(--font-display); font-size: 1.6rem; font-weight: 500; color: var(--maroon); margin: 0 0 4px; }
+.ai-sheet-card h2 { font-family: var(--font-display); font-size: 1.6rem; font-weight: 500; color: var(--maroon); margin: 0 0 4px; }
 .ai-sheet-sub { font-size: 13.5px; line-height: 1.55; color: var(--muted); margin: 0 auto 16px; max-width: 30ch; }
 .ai-steps { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 8px; text-align: left; }
 .ai-steps li { display: flex; align-items: center; gap: 12px; padding: 11px 13px; border-radius: 14px; background: #fff; border: 1px solid var(--line); font-size: 14px; color: var(--ink); }

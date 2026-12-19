@@ -116,7 +116,7 @@ $lotus = lx_lotus();
                 <div class="mega" role="region" aria-label="Shop menu">
                     <div class="container mega-inner">
                         <div class="mega-col">
-                            <h4>Collections</h4>
+                            <p class="mega-h">Collections</p>
                             <a href="<?= url('products/') ?>">All Sarees</a>
                             <?php foreach ($mm_cats as $c): ?>
                                 <a href="<?= url(category_path((string)$c['slug'])) ?>"><?= e($c['name']) ?></a>
@@ -124,12 +124,12 @@ $lotus = lx_lotus();
                         </div>
                         <?php if ($mm_fabrics): ?>
                         <div class="mega-col">
-                            <h4>By Fabric</h4>
+                            <p class="mega-h">By Fabric</p>
                             <?php foreach ($mm_fabrics as $f): ?><a href="<?= url('products/?fabric=' . rawurlencode($f)) ?>"><?= e($f) ?></a><?php endforeach; ?>
                         </div>
                         <?php endif; ?>
                         <div class="mega-col">
-                            <h4>By Occasion</h4>
+                            <p class="mega-h">By Occasion</p>
                             <?php if ($mm_occasions): foreach ($mm_occasions as $o): ?>
                                 <a href="<?= url('products/?occasion=' . rawurlencode($o)) ?>"><?= e($o) ?></a>
                             <?php endforeach; else: ?>
@@ -139,7 +139,7 @@ $lotus = lx_lotus();
                             <?php endif; ?>
                         </div>
                         <div class="mega-col">
-                            <h4>By Price</h4>
+                            <p class="mega-h">By Price</p>
                             <?php foreach ($mm_prices as $label => $path): ?><a href="<?= url($path) ?>"><?= e($label) ?></a><?php endforeach; ?>
                             <a href="<?= url('products/?sort=price_high') ?>">Most Luxurious</a>
                         </div>

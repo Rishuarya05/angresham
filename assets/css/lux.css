@@ -535,8 +535,8 @@ body {
 
 /* Back-in-stock */
 .notify-box { background: linear-gradient(135deg, #FFF8EE, var(--white)); border: 1px dashed var(--gold-soft); border-radius: var(--radius); padding: 16px; margin-bottom: 18px; scroll-margin-top: calc(var(--header-h) + 20px); }
-.notify-box h4 { display: flex; align-items: center; gap: 8px; font-family: var(--font-body); font-size: 14px; font-weight: 600; color: var(--maroon); margin-bottom: 10px; }
-.notify-box h4 svg { width: 19px; height: 19px; color: var(--gold); }
+.notify-box h2 { display: flex; align-items: center; gap: 8px; font-family: var(--font-body); font-size: 14px; font-weight: 600; color: var(--maroon); margin-bottom: 10px; }
+.notify-box h2 svg { width: 19px; height: 19px; color: var(--gold); }
 .notify-box input { flex: 1; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 11px 14px; background: #fff; }
 .notify-hint { font-size: 12px; color: var(--muted); margin-top: 8px; }
 .notify-msg { font-size: 13px; padding: 9px 12px; border-radius: 10px; margin-bottom: 10px; }

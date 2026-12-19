@@ -112,6 +112,7 @@ include __DIR__ . '/../includes/page-hero.php';
 
 <section class="section" style="padding-top:16px;">
     <div class="container">
+        <h2 class="sr-only">Sarees in this collection</h2>
         <p class="result-count"><span id="resultCount"><?= $total ?></span> sarees found</p>
         <div id="productGrid">
             <?php if ($products): $card_stock = true; ?>

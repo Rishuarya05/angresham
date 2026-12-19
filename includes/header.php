@@ -40,6 +40,9 @@ $active_nav = $active_nav ?? '';
 <?php if ($ag_private): ?>
     <meta name="robots" content="noindex, follow">
 <?php endif; ?>
+<?php if (($ag_gsc = (string)get_setting('google_site_verification', '')) !== ''): ?>
+    <meta name="google-site-verification" content="<?= e($ag_gsc) ?>">
+<?php endif; ?>
     <meta property="og:site_name" content="AngResham">
     <meta property="og:type" content="<?= e($page_type ?? 'website') ?>">
     <meta property="og:title" content="<?= e($page_title) ?>">

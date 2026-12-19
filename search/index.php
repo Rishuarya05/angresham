@@ -42,20 +42,20 @@ include __DIR__ . '/../includes/page-hero.php';
         <div id="suggestions" class="<?= $q !== '' ? 'hide' : '' ?>">
             <div class="suggest-block" id="recentBlock" style="display:none;">
                 <div class="suggest-head">
-                    <h3>
+                    <h2>
                         <span class="sh-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
                         Recent Searches
-                    </h3>
+                    </h2>
                     <button type="button" id="clearRecent" class="link-btn">Clear all</button>
                 </div>
                 <div class="chip-wrap" id="recentChips"></div>
             </div>
             <div class="suggest-block">
                 <div class="suggest-head">
-                    <h3>
+                    <h2>
                         <span class="sh-ico flame"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2.5c2.4 3 4.5 5.4 4.5 8.9a4.5 4.5 0 0 1-9 0c0-1.4.5-2.5 1.3-3.5.5 1.8 1.4 2.6 2.2 2.9-.5-3 .3-5.6 1-8.2Z"/></svg></span>
                         Popular Searches
-                    </h3>
+                    </h2>
                 </div>
                 <div class="chip-wrap">
                     <?php foreach ($popular as $term): ?>
@@ -85,6 +85,7 @@ include __DIR__ . '/../includes/page-hero.php';
         </div>
 
         <!-- Results -->
+        <h2 class="sr-only">Search results</h2>
         <div id="searchResults">
             <?php if ($q !== ''): ?>
                 <?php if ($results): $card_stock = true; ?>

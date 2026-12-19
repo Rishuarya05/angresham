@@ -24,6 +24,7 @@
 @media (min-width: 760px) { .contact-grid { grid-template-columns: 1fr 1fr; } }
 .contact-card { background: var(--cream-2); border-radius: var(--radius); padding: 18px; }
 .contact-card h3 { margin-top: 0; }
+.contact-card h2 { margin-top: 0; font-size: 1.25rem; font-weight: 600; margin-bottom: 10px; }
 .contact-item { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 12px; font-size: 14px; }
 .contact-item .ic { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 50%; color: var(--rose-gold); background: #fff; box-shadow: 0 0 0 1px rgba(194, 160, 90, .35); }
 .contact-item .ic svg { width: 17px; height: 17px; }
