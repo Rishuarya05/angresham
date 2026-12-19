@@ -141,7 +141,7 @@ AR261130-7168C,Delhivery,1234567890,https://www.delhivery.com/track/package/1234
     </div>
     <?php endif; ?>
 </div>
-<script>
+<script<?= csp_nonce_attr() ?>>
 document.addEventListener('DOMContentLoaded', function () {
     var BASE = (window.AG_BASE||'').replace(/\/$/,'');
     document.querySelectorAll('.create-ship').forEach(function (b) {

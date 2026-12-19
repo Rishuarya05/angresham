@@ -73,7 +73,7 @@ include __DIR__ . '/../includes/page-hero.php';
                     <?php if (!$a['is_default']): ?>
                     <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="set_default"><input type="hidden" name="id" value="<?= (int)$a['id'] ?>"><button class="btn btn-outline btn-sm">Set Default</button></form>
                     <?php endif; ?>
-                    <form method="post" onsubmit="return confirm('Remove this address?')"><?= csrf_field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int)$a['id'] ?>"><button class="btn btn-outline btn-sm">Remove</button></form>
+                    <form method="post" data-ask="Remove this address?"><?= csrf_field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int)$a['id'] ?>"><button class="btn btn-outline btn-sm">Remove</button></form>
                 </div>
             </div>
         <?php endforeach; ?>

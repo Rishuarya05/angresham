@@ -12,7 +12,7 @@ foreach (array_slice(search_products($q), 0, 6) as $p) {
         'price' => money($p['selling_price']),
         'mrp'   => (float)$p['mrp'] > (float)$p['selling_price'] ? money($p['mrp']) : '',
         'image' => image_url($p['primary_image'] ?? '', $p['name'], (int)$p['id']),
-        'url'   => url('products/product-details.php?id=' . (int)$p['id']),
+        'url'   => url(product_path((int)$p['id'], $p['slug'] ?? null)),
         'cat'   => $p['category_name'] ?? '',
     ];
 }

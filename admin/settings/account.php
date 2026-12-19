@@ -16,6 +16,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['do'] ?? '') === 'store_log
         $_SESSION['admin_flash'] = ['ok', $on ? 'You can now sign in to the admin panel from the store\'s login page.' : 'Store login page sign-in turned off — use the admin login page.'];
     }
     redirect('admin/settings/account.php');
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['do'] ?? '') === 'two_step') {
+    if (!verify_csrf($_POST['csrf'] ?? '')) {
+        $_SESSION['admin_flash'] = ['bad', 'Your session expired — please try again.'];
+    } else {
+        $on = !empty($_POST['admin_2fa']);
+        set_setting('admin_2fa', $on ? 'true' : 'false', 'boolean', 'security');
+        log_activity('setting', 'store', null, 'Email sign-in codes for new browsers turned ' . ($on ? 'on' : 'off'), 'admin');
+        $_SESSION['admin_flash'] = $on ? ['ok', 'A new browser now needs a code from your email to sign in.'] : ['warn', 'Sign-in codes turned off — a password alone now opens the admin panel on any browser.'];
+    }
+    redirect('admin/settings/account.php');
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!verify_csrf($_POST['csrf'] ?? '')) {
         $errors[] = 'Your session expired — please try again.';
@@ -95,7 +105,17 @@ require ROOT_PATH . '/admin/settings/_nav.php';
     <div class="panel-head"><h3>Sign in from the store</h3></div>
     <div class="setting-row">
         <div class="sr-text"><b>Open the admin panel from the website's login page</b><span>Type your admin login email and password into the customer login page (Account → Log in) and you go straight to this panel. Customers logging in there are not affected. Wrong guesses count toward the same 5-try lockout as the admin login page.</span></div>
-        <label class="switch"><input type="checkbox" name="admin_store_login" <?= admin_store_login_enabled() ? 'checked' : '' ?> onchange="this.form.submit()"><span class="slider"></span></label>
+        <label class="switch"><input type="checkbox" name="admin_store_login" <?= admin_store_login_enabled() ? 'checked' : '' ?> data-auto-submit><span class="slider"></span></label>
+    </div>
+    <noscript><div class="form-actions"><button class="btn btn-primary">Save</button></div></noscript>
+</form>
+<form method="post" class="panel" style="margin-top:18px;">
+    <?= csrf_field() ?>
+    <input type="hidden" name="do" value="two_step">
+    <div class="panel-head"><h3>Two-step sign-in</h3></div>
+    <div class="setting-row">
+        <div class="sr-text"><b>Ask for a code from my email on a new browser</b><span>When someone signs in with the right password on a phone or computer that hasn't been used before, a 6-digit code is emailed to the admin and must be typed in. A stolen password alone then can't open your store. Browsers you've already used don't ask.<?php if (!mail_ready()): ?> <b style="color:#A3610F">Email isn't set up yet (Settings → Email), so codes can't be sent — until then the new-browser alert is all you get.</b><?php endif; ?></span></div>
+        <label class="switch"><input type="checkbox" name="admin_2fa" <?= admin_2fa_enabled() ? 'checked' : '' ?> data-auto-submit><span class="slider"></span></label>
     </div>
     <noscript><div class="form-actions"><button class="btn btn-primary">Save</button></div></noscript>
 </form>

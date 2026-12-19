@@ -4,6 +4,10 @@ require_once __DIR__ . '/../config/config.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') { json_out(['success' => false, 'message' => 'Method not allowed.'], 405); }
 if (!verify_csrf($_POST['csrf'] ?? '')) { json_out(['success' => false, 'message' => 'Session expired. Please refresh.'], 419); }
+// Stops bots flooding pending orders / guest records (a real shopper retrying a payment stays far below this).
+if (($wait = rate_limit_hit('order', client_ip(), 15, 3600)) > 0) {
+    json_out(['success' => false, 'message' => 'Too many orders from this connection. Please try again in ' . wait_text($wait) . ', or contact us.'], 429);
+}
 
 // ---- Validate input ----
 $name    = trim($_POST['full_name'] ?? '');
@@ -30,6 +34,14 @@ if (!$errors && $method === 'razorpay' && !online_payment_enabled()) {
 }
 if (!$errors && $method === 'cod' && !cod_enabled()) {
     $errors[] = online_payment_enabled() ? 'Cash on Delivery is not available right now. Please pay online.' : 'Cash on Delivery is not available right now.';
+}
+
+// Refuse a pincode the courier can't reach before anyone pays (unknown = let it through; checked again when booking)
+if (!$errors) {
+    require_once ROOT_PATH . '/includes/shiprocket.php';
+    if (sr_pincode_serviceable($pincode) === false) {
+        $errors[] = 'Sorry, our courier partners don\'t deliver to pincode ' . $pincode . ' yet. Please use another delivery address, or contact us and we\'ll try to arrange it.';
+    }
 }
 
 if ($errors) { json_out(['success' => false, 'message' => implode(' ', $errors)], 422); }

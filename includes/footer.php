@@ -118,6 +118,8 @@ $onlinePay    = razorpay_ready();
                     <a href="<?= url('legal/about.php') ?>">Our Story</a>
                     <a href="<?= url('legal/privacy-policy.php') ?>">Privacy Policy</a>
                     <a href="<?= url('legal/terms-conditions.php') ?>">Terms &amp; Conditions</a>
+                    <a href="<?= url('legal/cookie-policy.php') ?>">Cookie Policy</a>
+                    <button type="button" class="ft-cookie-btn" data-cookie-settings>Cookie settings</button>
                 </div>
             </div>
         </div>
@@ -133,6 +135,7 @@ $onlinePay    = razorpay_ready();
 
 <?php include __DIR__ . '/whatsapp-button.php'; ?>
 <?php include __DIR__ . '/install-button.php'; ?>
+<?php include __DIR__ . '/cookie-consent.php'; ?>
 
 <!-- Bottom mobile navigation -->
 <nav class="bottom-nav" aria-label="Primary">
@@ -160,12 +163,13 @@ $onlinePay    = razorpay_ready();
     </a>
 </nav>
 
+<script src="<?= asset('js/cookie-consent.js') ?>"></script>
 <script src="<?= asset('js/main.js') ?>"></script>
 <script src="<?= asset('js/lux.js') ?>"></script>
 <script src="<?= asset('js/commerce.js') ?>"></script>
 <script src="<?= asset('js/couture.js') ?>"></script>
 <script src="<?= asset('js/install.js') ?>"></script>
-<script>/* store automation heartbeat — see cron/tick.php */(function(){try{var k="ag_tick",n=Date.now();if(n-(+localStorage.getItem(k)||0)>6e5&&navigator.sendBeacon){localStorage.setItem(k,n);navigator.sendBeacon((window.AG_BASE||"")+"/cron/tick.php");}}catch(e){}})();</script>
+<script<?= csp_nonce_attr() ?>>/* store automation heartbeat — see cron/tick.php */(function(){try{var k="ag_tick",n=Date.now();if(n-(+localStorage.getItem(k)||0)>6e5&&navigator.sendBeacon){localStorage.setItem(k,n);navigator.sendBeacon((window.AG_BASE||"")+"/cron/tick.php");}}catch(e){}})();</script>
 <?php foreach ($page_js as $js): ?>
     <script src="<?= e(with_version($js)) ?>"></script>
 <?php endforeach; ?>

@@ -70,7 +70,7 @@ function load_shiprocket(): void { require_once ROOT_PATH . '/includes/shiprocke
  * $paymentRowId = the payments row of this attempt (an order can have several). Returns true when this call did the work.
  */
 function finalize_paid_order(int $orderId, ?string $rzpPaymentId = null, ?string $rzpSignature = null, string $actor = 'customer', ?int $paymentRowId = null): bool {
-    $short = false; $late = false; $extra = false;
+    $short = false; $late = false; $extra = false; $couponOver = null;
     db()->beginTransaction();
     try {
         // lock the order so the browser and the webhook can't both finalize
@@ -126,7 +126,15 @@ function finalize_paid_order(int $orderId, ?string $rzpPaymentId = null, ?string
                 reduce_stock_for_order($orderId);
                 db()->prepare("DELETE FROM cart WHERE user_id = ?")->execute([(int)$order['user_id']]);
                 if (!empty($order['coupon_id'])) {
+                    // Counted under a row lock; two payments landing at the same moment can still pass a limited
+                    // code's last use. The customer has paid, so the order stands; the extra use is logged.
+                    $cp = db()->prepare("SELECT code, usage_limit, used_count FROM coupons WHERE id = ? FOR UPDATE");
+                    $cp->execute([(int)$order['coupon_id']]);
+                    $cpRow = $cp->fetch();
                     db()->prepare("UPDATE coupons SET used_count = used_count + 1 WHERE id = ?")->execute([(int)$order['coupon_id']]);
+                    if ($cpRow && $cpRow['usage_limit'] !== null && (int)$cpRow['used_count'] >= (int)$cpRow['usage_limit']) {
+                        $couponOver = $cpRow['code'];
+                    }
                 }
                 ensure_invoice_number($orderId);
             }
@@ -144,6 +152,9 @@ function finalize_paid_order(int $orderId, ?string $rzpPaymentId = null, ?string
     }
     $by = ['webhook' => ' by Razorpay webhook', 'system' => ' by the payment check'][$actor] ?? '';
     log_activity('payment_confirmed', 'order', $orderId, 'Online payment confirmed' . $by, $actor);
+    if ($couponOver) {
+        log_activity('coupon_over_limit', 'order', $orderId, 'Promo code ' . $couponOver . ' went one use past its limit (two payments at the same moment) — the order was kept', 'system');
+    }
     if ($late || $short) {
         log_activity($short ? 'sold_out_refund' : 'late_payment_refund', 'order', $orderId,
             $short ? 'The last piece was bought by someone else first — order cancelled, refund started' : 'Payment arrived after the order was cancelled — refund started', 'system');
@@ -353,12 +364,27 @@ function customer_cancel_order(int $orderId, string $reason): array {
     db()->prepare("UPDATE orders SET admin_note = CONCAT(COALESCE(admin_note, ''), IF(admin_note IS NULL OR admin_note = '', '', '\n'), ?) WHERE id = ?")
         ->execute(['Cancelled by customer on ' . date('d M Y, h:i A') . ' — ' . $reason, $orderId]);
 
+    // Paid online: send the money back straight away (our policy promises the refund starts within a working day).
+    // If Razorpay refuses, auto_refund_payment() emails the store and the refund stays open in Returns & Refunds.
+    $refunded = false;
+    if ($paid && !$isCod) {
+        $pay = order_main_payment($orderId);
+        if ($pay && $pay['payment_gateway'] === 'razorpay' && $pay['status'] === 'captured') {
+            try { $refunded = auto_refund_payment((int)$pay['id']); } catch (Throwable $e) {
+                log_activity('refund_failed', 'order', $orderId, 'Automatic refund after cancel failed: ' . $e->getMessage(), 'system');
+            }
+        }
+    }
+
     $to = store_notify_email();
     if ($to !== '') {
         send_mail($to, 'AngResham', 'Order ' . $order['order_number'] . ' cancelled by the customer', mail_layout(
             'Order cancelled by the customer',
             '<p>Order <b>' . e($order['order_number']) . '</b> (' . e(money($order['total_amount'])) . ') was cancelled by the customer.</p><p><b>Reason:</b> ' . e($reason) . '</p>'
-            . ($paid && !$isCod ? '<p style="color:#A3610F"><b>A refund is waiting</b> in Returns &amp; Refunds — the customer paid online.</p>' : '<p>Nothing to refund. Stock has been put back.</p>'),
+            . ($paid && !$isCod
+                ? ($refunded ? '<p>The online payment (' . e(money($back)) . ') was refunded automatically through Razorpay.</p>'
+                             : '<p style="color:#A3610F"><b>A refund is waiting</b> in Returns &amp; Refunds — the automatic refund didn\'t go through, please refund it there.</p>')
+                : '<p>Nothing to refund. Stock has been put back.</p>'),
             'Open the order', abs_url('admin/orders/order-details.php?id=' . $orderId)));
     }
 
@@ -383,10 +409,27 @@ function on_order_placed(int $orderId, bool $isCod): void {
     }
 }
 
+/**
+ * The order was confirmed on Razorpay's signature alone because Razorpay didn't answer the capture
+ * check (verify-payment.php logs 'payment_unchecked'). True until the payment check job, a webhook
+ * or the admin has seen the money as captured ('payment_checked').
+ */
+function order_payment_unchecked(int $orderId): bool {
+    try {
+        $s = db()->prepare("SELECT action FROM activity_log WHERE ref_type = 'order' AND ref_id = ? AND action IN ('payment_unchecked', 'payment_checked') ORDER BY id DESC LIMIT 1");
+        $s->execute([$orderId]);
+        return $s->fetchColumn() === 'payment_unchecked';
+    } catch (Throwable $e) { return false; }
+}
+
 /** Book the courier automatically when Shiprocket is connected and the switch is on. */
 function auto_book_shipment(int $orderId): ?int {
     load_shiprocket();
     if (!auto_on('auto_book_shipment') || !sr_active()) { return null; }
+    if (order_payment_unchecked($orderId)) {
+        log_activity('shipment_held', 'order', $orderId, 'Courier not booked automatically: confirm the payment shows "captured" in Razorpay first', 'system');
+        return null;
+    }
     try {
         $id = create_shipment_for_order($orderId);
         if ($id) {
@@ -532,6 +575,7 @@ function run_automations(bool $force = false): array {
         'Cart reminders'            => 'auto_job_cart_reminders',
         'Daily summary'             => 'auto_job_daily_digest',
         'Housekeeping'              => 'auto_job_housekeeping',
+        'Nightly backup'            => 'auto_job_backup',
     ];
     $out = [];
     foreach ($jobs as $label => $fn) {
@@ -555,6 +599,35 @@ function auto_job_payment_check(): int {
     )->fetchAll(PDO::FETCH_COLUMN);
     $n = 0;
     foreach ($ids as $id) { if (rzp_reconcile_order((int)$id)) { $n++; } }
+
+    // Orders confirmed while Razorpay wasn't answering: ask again until we know the money really arrived.
+    try {
+        $open = db()->query(
+            "SELECT a.ref_id FROM activity_log a WHERE a.action = 'payment_unchecked' AND a.ref_type = 'order'
+                AND a.created_at > NOW() - INTERVAL 7 DAY GROUP BY a.ref_id ORDER BY a.ref_id DESC LIMIT 15"
+        )->fetchAll(PDO::FETCH_COLUMN);
+    } catch (Throwable $e) { $open = []; }
+    foreach ($open as $oid) {
+        $oid = (int)$oid;
+        if (!order_payment_unchecked($oid)) { continue; }
+        $p = db()->prepare("SELECT razorpay_payment_id, razorpay_order_id FROM payments WHERE order_id = ? AND status = 'captured' AND razorpay_payment_id IS NOT NULL ORDER BY id DESC LIMIT 1");
+        $p->execute([$oid]);
+        if (!($pay = $p->fetch())) { continue; }
+        $state = rzp_confirm_payment((string)$pay['razorpay_payment_id'], (string)$pay['razorpay_order_id']);
+        if ($state === 'captured') {
+            log_activity('payment_checked', 'order', $oid, 'Razorpay confirms the payment is captured', 'system');
+            auto_book_shipment($oid);
+        } elseif ($state === 'failed' && !activity_done('payment_check_failed', 'order', $oid)) {
+            log_activity('payment_check_failed', 'order', $oid, 'Razorpay says this payment was NOT captured — do not ship', 'system');
+            $to = store_notify_email();
+            if ($to !== '') {
+                $num = (string)db()->query("SELECT order_number FROM orders WHERE id = " . $oid)->fetchColumn();
+                send_mail($to, 'AngResham', 'DO NOT SHIP: payment for order ' . $num . ' was not captured', mail_layout('Payment not received',
+                    '<p>Order <b>' . e($num) . '</b> was confirmed while Razorpay wasn\'t answering, but Razorpay now says the money was <b>not</b> captured.</p><p>Check it in your Razorpay dashboard and cancel the order if nothing arrived.</p>',
+                    'Open the order', abs_url('admin/orders/order-details.php?id=' . $oid)));
+            }
+        }
+    }
     return $n;
 }
 
@@ -641,6 +714,25 @@ function auto_job_tracking_sync(): int {
     return $n;
 }
 
+
+/* ---------------------------------------------------------------------------
+ * Reminder emails (bag reminders, review requests) can be switched off by the customer with the
+ * one-click link at the bottom of each one. Kept in activity_log as 'reminders_off' (never pruned).
+ * ------------------------------------------------------------------------- */
+
+function reminders_off(int $userId): bool {
+    return activity_done('reminders_off', 'user', $userId);
+}
+
+function reminders_off_url(int $userId): string {
+    return abs_url('profile/reminders-off.php?u=' . $userId . '&t=' . app_sign('reminders-off|' . $userId));
+}
+
+/** Small grey line added under a reminder email. */
+function reminders_footer(int $userId): string {
+    return '<p style="margin-top:22px;font-size:12px;color:#8A6E72;">Don\'t want reminders like this? <a href="' . e(reminders_off_url($userId)) . '" style="color:#8A6E72;">Stop these emails</a> — order and delivery updates still reach you.</p>';
+}
+
 /** "How's your saree?" N days after delivery, once per order, only for items not yet reviewed. */
 function auto_job_review_requests(): int {
     $days = auto_num('auto_review_request_days', 3);
@@ -654,6 +746,7 @@ function auto_job_review_requests(): int {
     $n = 0;
     foreach ($orders as $o) {
         if (activity_done('review_request', 'order', (int)$o['id'])) { continue; }
+        if (reminders_off((int)$o['user_id'])) { log_activity('review_request', 'order', (int)$o['id'], 'Customer turned reminders off — no email'); continue; }
         $it = db()->prepare(
             "SELECT DISTINCT oi.product_id, oi.product_name FROM order_items oi
               WHERE oi.order_id = ? AND oi.product_id IS NOT NULL
@@ -664,12 +757,12 @@ function auto_job_review_requests(): int {
         if ($items) {
             $links = '';
             foreach ($items as $i) {
-                $links .= '<p style="margin:8px 0;"><a href="' . e(abs_url('products/product-details.php?id=' . (int)$i['product_id'] . '#reviews')) . '" style="color:#6E1124;font-weight:bold;">★ Review ' . e($i['product_name']) . '</a></p>';
+                $links .= '<p style="margin:8px 0;"><a href="' . e(abs_url(product_path((int)$i['product_id']) . '#reviews')) . '" style="color:#6E1124;font-weight:bold;">★ Review ' . e($i['product_name']) . '</a></p>';
             }
             send_mail($o['email'], (string)$o['full_name'], 'How is your saree? — AngResham', mail_layout(
                 'How is your saree?',
-                '<p>Hello ' . e($o['full_name']) . ',</p><p>We hope order <b>' . e($o['order_number']) . '</b> arrived beautifully. A few words from you help other shoppers choose — it takes less than a minute.</p>' . $links,
-                'Write a review', abs_url('products/product-details.php?id=' . (int)$items[0]['product_id'] . '#reviews')));
+                '<p>Hello ' . e($o['full_name']) . ',</p><p>We hope order <b>' . e($o['order_number']) . '</b> arrived beautifully. A few words from you help other shoppers choose — it takes less than a minute.</p>' . $links . reminders_footer((int)$o['user_id']),
+                'Write a review', abs_url(product_path((int)$items[0]['product_id']) . '#reviews')));
             $n++;
         }
         log_activity('review_request', 'order', (int)$o['id'], $items ? 'Review request emailed' : 'Already reviewed — no email');
@@ -691,7 +784,7 @@ function auto_job_cart_reminders(): int {
     )->fetchAll();
     $n = 0;
     foreach ($users as $u) {
-        if (activity_done('cart_reminder', 'user', (int)$u['id'], $u['last_touch'])) { continue; }
+        if (activity_done('cart_reminder', 'user', (int)$u['id'], $u['last_touch']) || reminders_off((int)$u['id'])) { continue; }
         $recent = db()->prepare("SELECT 1 FROM orders WHERE user_id = ? AND placed_at > ? LIMIT 1");
         $recent->execute([(int)$u['id'], $u['last_touch']]);
         if ($recent->fetchColumn()) { continue; }
@@ -709,12 +802,31 @@ function auto_job_cart_reminders(): int {
         send_mail($u['email'], (string)$u['full_name'], 'You left something beautiful in your bag', mail_layout(
             'Still thinking it over?',
             '<p>Hello ' . e($u['full_name']) . ',</p><p>These sarees are waiting in your bag. Handloom pieces are made in small numbers, so they may not stay for long.</p>'
-            . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;margin:12px 0;">' . $rows . '</table>',
+            . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;margin:12px 0;">' . $rows . '</table>' . reminders_footer((int)$u['id']),
             'Return to my bag', abs_url('cart/')));
         log_activity('cart_reminder', 'user', (int)$u['id'], 'Bag reminder emailed (' . count($items) . ' item' . (count($items) === 1 ? '' : 's') . ')');
         $n++;
     }
     return $n;
+}
+
+/** Once a night (after 2 AM): a full gzipped database backup into logs/backups/, keeping the last 7. */
+function auto_job_backup(): string {
+    if (!auto_on('auto_backup')) { return 'off'; }
+    if ((int)date('G') < 2) { return 'waits for 2 AM'; }
+    $key = (int)date('Ymd');
+    if (activity_done('auto_backup', 'store', $key)) { return 'done today'; }
+    require_once ROOT_PATH . '/includes/backup.php';
+    @set_time_limit(300);
+    try {
+        $name = db_backup_to_file();
+        set_setting('last_auto_backup_at', date('Y-m-d H:i:s'), 'text', 'launch');
+        log_activity('auto_backup', 'store', $key, 'Automatic backup saved: ' . $name);
+        return $name;
+    } catch (Throwable $e) {
+        log_activity('auto_backup', 'store', $key, 'Automatic backup FAILED: ' . $e->getMessage());   // tried once today; the morning summary shows it
+        return 'failed: ' . $e->getMessage();
+    }
 }
 
 /**
@@ -738,7 +850,7 @@ function auto_job_housekeeping(): string {
     foreach (glob(ROOT_PATH . '/logs/limits/*.json') ?: [] as $f) { if (filemtime($f) < time() - 2 * 86400) { @unlink($f); } }
     foreach (glob(ROOT_PATH . '/logs/admin-login-*.json') ?: [] as $f) { if (filemtime($f) < time() - 86400) { @unlink($f); } }
     try { $n = db()->exec("DELETE FROM user_tokens WHERE (used_at IS NOT NULL OR expires_at < NOW()) AND created_at < NOW() - INTERVAL 30 DAY"); if ($n) { $notes[] = "$n old email links"; } } catch (Throwable $e) {}
-    $n = db()->exec("DELETE FROM activity_log WHERE created_at < NOW() - INTERVAL 12 MONTH");
+    $n = db()->exec("DELETE FROM activity_log WHERE created_at < NOW() - INTERVAL 12 MONTH AND action NOT IN ('reminders_off')");   // a customer's opt-out is kept
     if ($n) { $notes[] = "$n old activity entries"; }
     log_activity('housekeeping', 'store', $key, $notes ? 'Tidied: ' . implode(', ', $notes) : 'Nothing to tidy');
     return $notes ? implode(', ', $notes) : 'nothing to tidy';

@@ -146,7 +146,9 @@
     var recentBox = document.querySelector('[data-recent]');
     var current = recentBox ? parseInt(recentBox.getAttribute('data-current') || '0', 10) : 0;
     var viewed = readJSON(RECENT_KEY).map(Number).filter(Boolean);
-    if (current) {
+    // remembered only with the visitor's "Preferences" cookie consent (assets/js/cookie-consent.js)
+    var mayRemember = !window.AGConsent || AGConsent.allows('preferences');
+    if (current && mayRemember) {
         viewed = [current].concat(viewed.filter(function (id) { return id !== current; })).slice(0, 12);
         writeJSON(RECENT_KEY, viewed);
     }

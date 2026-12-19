@@ -50,7 +50,7 @@ $badge = ['captured'=>'ok','failed'=>'bad','refunded'=>'muted','pending'=>'warn'
     </div>
     <p style="color:var(--muted);font-size:12.5px;margin-top:10px;">Verify payment status is reconciled automatically via the Razorpay webhook (payment.captured / refund.processed).</p>
 </div>
-<script>
+<script<?= csp_nonce_attr() ?>>
 document.addEventListener('DOMContentLoaded', function () {
     var b = document.getElementById('refundBtn');
     if (b) b.addEventListener('click', function () {

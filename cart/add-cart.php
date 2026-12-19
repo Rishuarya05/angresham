@@ -13,7 +13,11 @@ if (!verify_csrf_request()) { json_out(['success' => false, 'message' => 'Your s
 
 try {
     // upsert: add to existing quantity, capped at stock
-    $stock = (int)db()->query("SELECT stock_quantity FROM products WHERE id = " . $productId)->fetchColumn();
+    $prod = db()->query("SELECT stock_quantity, status FROM products WHERE id = " . $productId)->fetch();
+    if (!$prod || !in_array($prod['status'], ['active', 'out_of_stock'], true)) {
+        json_out(['success' => false, 'message' => 'This saree is no longer available.'], 404);
+    }
+    $stock = (int)$prod['stock_quantity'];
     $stmt = db()->prepare(
         "INSERT INTO cart (user_id, product_id, quantity, status) VALUES (?, ?, ?, 'active')
          ON DUPLICATE KEY UPDATE quantity = LEAST(quantity + VALUES(quantity), GREATEST(?,1)), status = 'active'"

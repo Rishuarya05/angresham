@@ -22,8 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $admin = admin_by_email($email);
         if ($admin && password_verify($_POST['password'] ?? '', $admin['password_hash'])) {
-            login_admin($admin);
-            redirect('admin/dashboard.php');
+            redirect(login_admin($admin));   // dashboard, or the emailed-code page on a new browser
         }
         $left   = admin_login_failed();
         $locked = $left === 0;
@@ -38,12 +37,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <script src="<?= asset('js/no-zoom.js') ?>" defer></script>
+    <script src="<?= asset('js/actions.js') ?>" defer></script>
     <meta name="robots" content="noindex, nofollow">
     <meta name="theme-color" content="#3A0812">
     <title>Admin sign in — AngResham</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="<?= asset('css/fonts.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/main.css') ?>">
     <link rel="stylesheet" href="<?= asset('css/admin.css') ?>">
 </head>
@@ -81,7 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="form-field al-pass">
                     <label for="pw">Password</label>
                     <input id="pw" type="password" name="password" autocomplete="current-password" required>
-                    <button type="button" class="al-eye" aria-label="Show password" onclick="var i=document.getElementById('pw');i.type=i.type==='password'?'text':'password';this.classList.toggle('on')">
+                    <button type="button" class="al-eye" aria-label="Show password" data-toggle-pass="pw">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
                     </button>
                 </div>

@@ -46,23 +46,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         @set_time_limit(300);
         set_setting('last_backup_at', date('Y-m-d H:i:s'), 'text', 'launch');
         log_activity('backup', 'store', null, 'Database backup downloaded', 'admin');
-        $db = db();
+        require_once ROOT_PATH . '/includes/backup.php';
         header('Content-Type: application/sql; charset=utf-8');
         header('Content-Disposition: attachment; filename="angresham-backup-' . date('Y-m-d-Hi') . '.sql"');
-        echo "-- AngResham database backup · " . date('d M Y, h:i A') . "\n-- Restore with: mysql -u USER -p DATABASE < this-file.sql\n\nSET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS = 0;\n\n";
-        foreach ($db->query('SHOW FULL TABLES WHERE Table_type = "BASE TABLE"')->fetchAll(PDO::FETCH_NUM) as [$table]) {
-            $create = $db->query('SHOW CREATE TABLE `' . $table . '`')->fetch(PDO::FETCH_NUM)[1];
-            echo "DROP TABLE IF EXISTS `$table`;\n$create;\n\n";
-            $rows = $db->query('SELECT * FROM `' . $table . '`', PDO::FETCH_ASSOC);
-            $batch = [];
-            foreach ($rows as $r) {
-                $batch[] = '(' . implode(',', array_map(fn($v) => $v === null ? 'NULL' : $db->quote((string)$v), $r)) . ')';
-                if (count($batch) === 200) { echo "INSERT INTO `$table` VALUES\n" . implode(",\n", $batch) . ";\n"; $batch = []; }
-            }
-            if ($batch) { echo "INSERT INTO `$table` VALUES\n" . implode(",\n", $batch) . ";\n"; }
-            echo "\n";
+        db_backup_write(fopen('php://output', 'wb'));
+        exit;
+    }
+
+    if ($do === 'saved_backup') {
+        // One of the nightly automatic backups (logs/backups/, never reachable from the web)
+        require_once ROOT_PATH . '/includes/backup.php';
+        $name = basename((string)($_POST['file'] ?? ''));
+        $path = backup_dir() . '/' . $name;
+        if (!preg_match('/^angresham-backup-[\d-]+\.sql\.gz$/', $name) || !is_file($path)) {
+            $_SESSION['admin_flash'] = ['bad', 'That backup file isn\'t there any more.'];
+            redirect('admin/settings/launch.php');
         }
-        echo "SET FOREIGN_KEY_CHECKS = 1;\n";
+        log_activity('backup', 'store', null, 'Saved backup ' . $name . ' downloaded', 'admin');
+        header('Content-Type: application/gzip');
+        header('Content-Length: ' . filesize($path));
+        header('Content-Disposition: attachment; filename="' . $name . '"');
+        readfile($path);
         exit;
     }
 
@@ -297,6 +301,22 @@ $ic = ['ok' => 'check', 'warn' => 'alert', 'bad' => 'x', 'info' => 'sparkle'];
             <p class="muted-text">A complete copy of the database — sarees, orders, customers, settings — as one .sql file. Keep it somewhere safe (not on the website).</p>
             <form method="post" style="margin-top:12px;"><?= csrf_field() ?><input type="hidden" name="do" value="backup"><button class="btn btn-primary"><?= aico('download', 16) ?> Download backup now</button></form>
             <p class="hint">Photos live in assets/uploads — copy that folder too.</p>
+            <?php require_once ROOT_PATH . '/includes/backup.php'; $saved = backup_files(); ?>
+            <h4 style="margin:16px 0 6px;font-size:14px;">Nightly automatic backups</h4>
+            <?php if (!auto_on('auto_backup')): ?>
+                <p class="hint">Turned off in Settings → Automation.</p>
+            <?php elseif (!$saved): ?>
+                <p class="hint">The first one is made tonight (after 2 AM, when the store's automatic jobs next run). The last <?= BACKUP_KEEP ?> are kept on the server, out of the web's reach — still download one now and then, because a server problem can take them too.</p>
+            <?php else: ?>
+                <ul class="plain-list" style="list-style:none;padding:0;margin:0;display:grid;gap:6px;">
+                    <?php foreach ($saved as $b): ?>
+                        <li style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;">
+                            <span><?= e(date('d M Y, h:i A', $b['time'])) ?> · <?= e(number_format($b['size'] / 1048576, 1)) ?> MB</span>
+                            <form method="post"><?= csrf_field() ?><input type="hidden" name="do" value="saved_backup"><input type="hidden" name="file" value="<?= e($b['name']) ?>"><button class="btn btn-ghost btn-sm"><?= aico('download', 14) ?> Download</button></form>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
         </section>
         <?php $liveSince = (string)get_setting('store_launched', ''); ?>
         <section class="panel">

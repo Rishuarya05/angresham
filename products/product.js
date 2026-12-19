@@ -9,7 +9,6 @@
 
     const overlay = document.getElementById('filterOverlay');
     const drawer  = document.getElementById('filterDrawer');
-    const openBtn = document.getElementById('openFilters');
     const closeBtn = document.getElementById('closeFilters');
     const form    = document.getElementById('filterForm');
     const sortSel = document.getElementById('sortSelect');
@@ -21,7 +20,6 @@
     function closeDrawer() { drawer.classList.remove('show'); overlay.classList.remove('show'); drawer.setAttribute('aria-hidden', 'true'); }
 
     document.querySelectorAll('[data-open-filters]').forEach(function (b) { b.addEventListener('click', openDrawer); });
-    if (openBtn) openBtn.addEventListener('click', openDrawer);
     if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
     if (overlay) overlay.addEventListener('click', closeDrawer);
 
@@ -119,17 +117,6 @@
                 document.querySelectorAll('.pd-thumb').forEach(x => x.classList.remove('active'));
                 t.classList.add('active');
             });
-        });
-    }
-
-    /* ---------- Product details: Read More ---------- */
-    var readMore = document.getElementById('pdReadMore');
-    var descEl = document.getElementById('pdDesc');
-    if (readMore && descEl) {
-        readMore.addEventListener('click', function () {
-            var open = descEl.classList.toggle('clamped') === false;
-            readMore.classList.toggle('open', open);
-            readMore.childNodes[0].nodeValue = open ? 'Read Less ' : 'Read More ';
         });
     }
 

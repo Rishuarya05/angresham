@@ -13,7 +13,7 @@ $out        = ($p['status'] ?? '') === 'out_of_stock' || $stock <= 0;
 $low        = !$out && $stock <= 5;
 $pct        = discount_pct($p['mrp'] ?? 0, $p['selling_price'] ?? 0);
 $img        = image_url($p['primary_image'] ?? '', $p['name'] ?? 'Saree', $pid);
-$detailUrl  = url('products/product-details.php?id=' . $pid);
+$detailUrl  = url(product_path($pid, $p['slug'] ?? null));
 $context    = $card_context ?? '';
 $show_stock = $card_stock ?? false;
 $isNew      = !$out && product_is_new($p);
@@ -24,9 +24,9 @@ $hoverImg   = ($hoverRaw !== '' && $hoverRaw !== trim((string)($p['primary_image
 <article class="product-card reveal<?= $hoverImg ? ' has-alt' : '' ?>">
     <div class="product-media">
         <a class="pm-link" href="<?= e($detailUrl) ?>" aria-label="<?= e($p['name']) ?>">
-            <img class="pm-main" src="<?= e($img) ?>" alt="<?= e($p['name']) ?>" loading="lazy">
+            <img class="pm-main" src="<?= e($img) ?>"<?= photo_srcset($p['primary_image'] ?? '', '(max-width: 640px) 50vw, (max-width: 1100px) 33vw, 300px') ?> alt="<?= e(product_alt($p)) ?>" loading="lazy" decoding="async">
             <?php if ($hoverImg): ?>
-                <img class="pm-alt" src="<?= e($hoverImg) ?>" alt="" aria-hidden="true" loading="lazy">
+                <img class="pm-alt" src="<?= e($hoverImg) ?>"<?= photo_srcset($hoverRaw, '(max-width: 640px) 50vw, (max-width: 1100px) 33vw, 300px') ?> alt="" aria-hidden="true" loading="lazy" decoding="async">
             <?php endif; ?>
             <span class="pm-glare" aria-hidden="true"></span>
         </a>

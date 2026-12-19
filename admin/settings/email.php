@@ -33,7 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$errors) {
             $cfg = mail_config();
             $cfg['username'] = $gmail;
-            $cfg['password'] = $keep ? (string)get_setting('mail_password', '') : $pass;
+            $cfg['password'] = $keep ? get_secret_setting('mail_password') : $pass;
             try {
                 smtp_login_check($cfg);                                        // ask Gmail before saving
             } catch (Throwable $e) {
@@ -42,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if (!$errors) {
             set_setting('mail_username', $gmail, 'text', 'email');
-            if (!$keep) { set_setting('mail_password', $pass, 'text', 'email'); }
+            if (!$keep) { set_setting('mail_password', secret_encrypt($pass), 'text', 'email'); }   // encrypted at rest
             set_setting('mail_from_name', $name !== '' ? $name : 'AngResham', 'text', 'email');
             log_activity('setting', 'store', null, 'Email sending set up with ' . $gmail, 'admin');
             $_SESSION['admin_flash'] = ['ok', 'Gmail accepted the login. The store now sends its emails from ' . $gmail . '. Send yourself a test email below to be sure.'];

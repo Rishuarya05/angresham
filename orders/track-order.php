@@ -5,7 +5,7 @@ require_once __DIR__ . '/../config/config.php';
 $q       = strtoupper(trim($_GET['order'] ?? $_GET['q'] ?? ''));
 $phoneIn = preg_replace('/\D/', '', $_GET['phone'] ?? '');
 $phoneIn = strlen($phoneIn) > 10 ? substr($phoneIn, -10) : $phoneIn;
-$order = null; $items = []; $shipment = null; $events = []; $notFound = false; $needPhone = false;
+$order = null; $items = []; $shipment = null; $events = []; $notFound = false; $needPhone = false; $trackWait = 0;
 $me = current_user();
 
 $orderSelect = "SELECT o.*, u.full_name AS customer_name, u.phone AS customer_phone FROM orders o
@@ -32,9 +32,13 @@ if ($q !== '') {
         } elseif ($phoneIn === '') {
             // Never reveal whether an order number exists without the matching phone.
             $needPhone = true;
-        } elseif ($cand && preg_replace('/\D/', '', (string)$cand['customer_phone']) === $phoneIn) {
+        } elseif (($trackWait = rate_limit_wait('track-page', client_ip(), 20, 600)) > 0) {
+            $notFound = true;   // too many wrong guesses from this address
+        } elseif ($cand && substr(preg_replace('/\D/', '', (string)$cand['customer_phone']), -10) === $phoneIn) {
             $order = $cand;
+            remember_order((string)$cand['order_number']);   // proved once: this browser may now view / cancel it
         } else {
+            rate_limit_hit('track-page', client_ip(), 20, 600);   // only wrong guesses count
             $notFound = true;
         }
     }
@@ -160,7 +164,11 @@ include __DIR__ . '/../includes/page-hero.php';
                     <div class="empty-state" style="padding:36px 16px;">
                         <div class="emoji" aria-hidden="true"><svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/><path d="m7.5 5.5 9 5"/></svg></div>
                         <h3>No order found</h3>
+                        <?php if ($trackWait > 0): ?>
+                        <p>Too many tries from this connection. Please wait <?= e(wait_text($trackWait)) ?> and try again.</p>
+                        <?php else: ?>
                         <p>We couldn't find an order matching that Order ID and phone number. Please check both and try again.</p>
+                        <?php endif; ?>
                     </div>
                 </div>
             </div>
@@ -371,9 +379,8 @@ include __DIR__ . '/../includes/page-hero.php';
                 </div>
 
                 <?php
-                // Cancel: the owner / the browser that placed it, or a visitor who proved it with the phone number
-                $cancelBack  = 'orders/track-order.php?order=' . rawurlencode($order['order_number']) . ($phoneIn !== '' ? '&phone=' . $phoneIn : '');
-                $cancelPhone = $phoneIn;
+                // Cancel: the owner / the browser that placed it, or this browser after proving it above
+                $cancelBack  = 'orders/track-order.php?order=' . rawurlencode($order['order_number']);
                 include ROOT_PATH . '/includes/cancel-box.php';
                 ?>
 
@@ -391,7 +398,7 @@ include __DIR__ . '/../includes/page-hero.php';
 
             </div>
 
-            <script>
+            <script<?= csp_nonce_attr() ?>>
             (function () {
                 document.querySelectorAll('.copy-btn[data-copy]').forEach(function (btn) {
                     btn.addEventListener('click', function () {

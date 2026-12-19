@@ -33,7 +33,7 @@ $returnAddress = array_values(array_filter(array_map('trim', explode("\n", retur
     <li>Pack the saree securely in its <strong>original packaging</strong>, with its tags and blouse piece.</li>
     <li>Post it to our returns address:
         <address class="legal-address">
-            <?php foreach ($returnAddress as $line): ?><?= e($line) ?><br><?php endforeach; ?>
+            <?php if ($returnAddress): foreach ($returnAddress as $line): ?><?= e($line) ?><br><?php endforeach; else: ?>Please <a href="<?= url('legal/contact.php') ?>">contact us</a> first and we'll send you the returns address.<?php endif; ?>
         </address>
     </li>
     <li>Keep the courier receipt and tracking number until your exchange is complete.</li>

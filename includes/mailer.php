@@ -21,7 +21,7 @@ function mail_config(): array {
         $cfg = require ROOT_PATH . '/config/mail-config.php';
         $cfg['source'] = trim((string)($cfg['username'] ?? '')) !== '' && trim((string)($cfg['password'] ?? '')) !== '' ? 'file' : '';
         $u = trim((string)get_setting('mail_username', ''));
-        $p = str_replace(' ', '', (string)get_setting('mail_password', ''));
+        $p = str_replace(' ', '', get_secret_setting('mail_password'));   // stored encrypted (includes/security.php)
         if ($u !== '' && $p !== '') {
             $cfg['username']   = $u;
             $cfg['password']   = $p;

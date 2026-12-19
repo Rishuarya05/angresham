@@ -48,13 +48,13 @@
 </div>
 
 <div class="toast-wrap" id="adminToastWrap" aria-live="polite"></div>
-<script>
+<script<?= csp_nonce_attr() ?>>
 window.AG_CMD   = <?= json_encode($cmdItems ?? [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
 window.AG_ICONS = <?= json_encode(admin_icon_paths(), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?>;
 window.AG_NAV   = <?= json_encode(['search' => url('admin/search.php')], JSON_UNESCAPED_SLASHES) ?>;
 </script>
 <script src="<?= asset('js/admin.js') ?>"></script>
-<script>/* store automation heartbeat — see cron/tick.php */(function(){try{var k="ag_tick",n=Date.now();if(n-(+localStorage.getItem(k)||0)>6e5&&navigator.sendBeacon){localStorage.setItem(k,n);navigator.sendBeacon((window.AG_BASE||"")+"/cron/tick.php");}}catch(e){}})();</script>
+<script<?= csp_nonce_attr() ?>>/* store automation heartbeat — see cron/tick.php */(function(){try{var k="ag_tick",n=Date.now();if(n-(+localStorage.getItem(k)||0)>6e5&&navigator.sendBeacon){localStorage.setItem(k,n);navigator.sendBeacon((window.AG_BASE||"")+"/cron/tick.php");}}catch(e){}})();</script>
 <?php foreach (($admin_js ?? []) as $js): ?><script src="<?= e($js) ?>"></script><?php endforeach; ?>
 </body>
 </html>

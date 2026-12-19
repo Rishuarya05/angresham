@@ -1,7 +1,7 @@
 <?php
 /** AngResham — Reusable cart line-item row. Expects $it (from compute_cart items). */
 if (!isset($it)) { return; }
-$detailUrl = url('products/product-details.php?id=' . (int)$it['id']);
+$detailUrl = url(product_path((int)$it['id'], $it['slug'] ?? null));
 ?>
 <div class="cart-item<?= $it['out'] ? ' is-out' : '' ?>" data-id="<?= (int)$it['id'] ?>">
     <a class="ci-media" href="<?= e($detailUrl) ?>">

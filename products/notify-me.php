@@ -3,7 +3,7 @@
 require_once __DIR__ . '/../config/config.php';
 
 $productId = (int)($_POST['product_id'] ?? 0);
-$back = 'products/product-details.php?id=' . $productId . '#notify';
+$back = product_path($productId) . '#notify';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST' || $productId <= 0) { redirect('products/'); }     // opened directly, not from a saree
 if (!verify_csrf($_POST['csrf'] ?? '')) { redirect($back); }

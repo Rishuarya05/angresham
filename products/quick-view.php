@@ -15,7 +15,7 @@ $stock  = (int)$p['stock_quantity'];
 $out    = $p['status'] === 'out_of_stock' || $stock <= 0;
 $pct    = discount_pct($p['mrp'], $p['selling_price']);
 $rating = product_rating($p);
-$url    = url('products/product-details.php?id=' . $id);
+$url    = url(product_path($id));
 
 ob_start(); ?>
 <div class="qv">

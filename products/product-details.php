@@ -2,9 +2,22 @@
 /** AngResham — Product Details */
 require_once __DIR__ . '/../config/config.php';
 
-$id = (int)($_GET['id'] ?? 0);
-$rows = fetch_products('WHERE p.id = ?', [$id], 1);
+// Reached as /saree/<slug> (rewrite in .htaccess) or the older ?id=12
+$slugIn = is_string($_GET['slug'] ?? null) ? strtolower(trim($_GET['slug'])) : '';
+if ($slugIn !== '') {
+    $rows = fetch_products('WHERE p.slug = ?', [$slugIn], 1);
+} else {
+    $rows = fetch_products('WHERE p.id = ?', [(int)($_GET['id'] ?? 0)], 1);
+}
 $product = $rows[0] ?? null;
+$id = $product ? (int)$product['id'] : 0;
+$productPath = $product ? product_path($id, (string)$product['slug']) : '';
+// An old ?id= link to a live saree moves permanently to its readable address (search engines follow it)
+if ($product && $slugIn === '' && $_SERVER['REQUEST_METHOD'] === 'GET' && str_starts_with($productPath, 'saree/')
+    && in_array($product['status'], ['active', 'out_of_stock'], true)) {
+    redirect_permanent($productPath);
+}
+$page_canonical = $product ? abs_url($productPath) : null;
 
 // Hidden / draft sarees: customers get "not found"; a logged-in admin gets a preview.
 $adminPreview = $product && !in_array($product['status'], ['active', 'out_of_stock'], true) && is_admin();
@@ -28,7 +41,7 @@ $pct   = discount_pct($product['mrp'], $product['selling_price']);
 $save  = max(0, (float)$product['mrp'] - (float)$product['selling_price']);
 $stock = (int)$product['stock_quantity'];
 $out   = $product['status'] === 'out_of_stock' || $stock <= 0;
-$currentUrl = abs_url('products/product-details.php?id=' . $id);
+$currentUrl = abs_url($productPath);
 $waMsg = "Hello AngResham, I am interested in this saree:\n"
        . "Product Name: {$product['name']}\n"
        . "Price: " . money($product['selling_price']) . "\n"
@@ -67,22 +80,52 @@ $jsonLd = [
     'name'     => $product['name'],
     'sku'      => $product['sku'] ?: ('AR-' . $id),
     'description' => trim(strip_tags((string)($product['short_description'] ?: $product['description'] ?: $product['name']))),
-    'brand'    => ['@type' => 'Brand', 'name' => 'AngResham'],
+    'brand'    => ['@type' => 'Brand', 'name' => business_info()['brand']],
     'offers'   => [
         '@type'         => 'Offer',
         'priceCurrency' => 'INR',
         'price'         => number_format((float)$product['selling_price'], 2, '.', ''),
         'availability'  => $out ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
-        'url'           => abs_url('products/product-details.php?id=' . $id),
+        'url'           => abs_url($productPath),
         'itemCondition' => 'https://schema.org/NewCondition',
         'seller'        => ['@type' => 'Organization', 'name' => business_info()['brand']],
         'shippingDetails' => [
             '@type'        => 'OfferShippingDetails',
             'shippingRate' => ['@type' => 'MonetaryAmount', 'currency' => 'INR', 'value' => (float)$product['selling_price'] >= $freeShipAbove ? 0 : $shipCharge],
             'shippingDestination' => ['@type' => 'DefinedRegion', 'addressCountry' => 'IN'],
+            // Same promise as the Shipping Policy: packed in 1–2 business days, delivered in 3–8
+            'deliveryTime' => [
+                '@type'        => 'ShippingDeliveryTime',
+                'handlingTime' => ['@type' => 'QuantitativeValue', 'minValue' => 1, 'maxValue' => 2, 'unitCode' => 'DAY'],
+                'transitTime'  => ['@type' => 'QuantitativeValue', 'minValue' => 3, 'maxValue' => 8, 'unitCode' => 'DAY'],
+            ],
+        ],
+        // Returns as in the Cancellation, Return & Refund Policy (window from Settings)
+        'hasMerchantReturnPolicy' => $returnDays > 0 ? [
+            '@type'                => 'MerchantReturnPolicy',
+            'applicableCountry'    => 'IN',
+            'returnPolicyCategory' => 'https://schema.org/MerchantReturnFiniteReturnWindow',
+            'merchantReturnDays'   => $returnDays,
+            'returnMethod'         => 'https://schema.org/ReturnByMail',
+            'merchantReturnLink'   => abs_url('legal/return-refund-policy.php'),
+        ] : [
+            '@type'                => 'MerchantReturnPolicy',
+            'applicableCountry'    => 'IN',
+            'returnPolicyCategory' => 'https://schema.org/MerchantReturnNotPermitted',
         ],
     ],
 ];
+// Real reviews only (never generated), as individual entries next to the average
+foreach (array_slice($reviews, 0, 5) as $rv) {
+    $jsonLd['review'][] = array_filter([
+        '@type'         => 'Review',
+        'reviewRating'  => ['@type' => 'Rating', 'ratingValue' => (int)$rv['rating'], 'bestRating' => 5],
+        'author'        => ['@type' => 'Person', 'name' => $rv['display_name'] ?: 'AngResham customer'],
+        'datePublished' => date('Y-m-d', strtotime((string)$rv['created_at'])),
+        'name'          => trim((string)($rv['title'] ?? '')) ?: null,
+        'reviewBody'    => trim((string)($rv['body'] ?? '')) ?: null,
+    ], fn($v) => $v !== null);
+}
 if (!empty($product['fabric'])) { $jsonLd['material'] = $product['fabric']; }
 if (!empty($product['color']))  { $jsonLd['color'] = $product['color']; }
 if (strcasecmp(trim((string)get_setting('country_of_origin', 'India')), 'India') === 0) { $jsonLd['countryOfOrigin'] = ['@type' => 'Country', 'name' => 'India']; }
@@ -126,7 +169,7 @@ $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
             <a href="<?= url('') ?>">Home</a><span class="sep" aria-hidden="true">✦</span>
             <a href="<?= url('products/') ?>">Sarees</a>
             <?php if (!empty($product['category_slug'])): ?>
-                <span class="sep" aria-hidden="true">✦</span><a href="<?= url('products/?category=' . rawurlencode($product['category_slug'])) ?>"><?= e($product['category_name']) ?></a>
+                <span class="sep" aria-hidden="true">✦</span><a href="<?= url(category_path((string)$product['category_slug'])) ?>"><?= e($product['category_name']) ?></a>
             <?php endif; ?>
             <span class="sep" aria-hidden="true">✦</span><span aria-current="page"><?= e($product['name']) ?></span>
         </nav>
@@ -138,18 +181,18 @@ $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
                 <div class="pd-thumbs" role="list">
                     <?php foreach ($images as $i => $im): $full = image_url($im['image_url'], $product['name'], $id); ?>
                         <button class="pd-thumb <?= $i === 0 ? 'active' : '' ?>" data-full="<?= e($full) ?>" type="button" role="listitem" aria-label="View image <?= $i + 1 ?>">
-                            <img src="<?= e($full) ?>" alt="<?= e($im['alt_text'] ?: $product['name']) ?>">
+                            <img src="<?= e($full) ?>"<?= photo_srcset($im['image_url'], '96px') ?> alt="<?= e($im['alt_text'] ?: product_alt($product)) ?>" loading="lazy" decoding="async">
                         </button>
                     <?php endforeach; ?>
                 </div>
                 <?php endif; ?>
                 <div class="pd-main">
-                    <img id="pdMainImage" src="<?= e($mainImg) ?>" alt="<?= e($product['name']) ?>">
+                    <img id="pdMainImage" src="<?= e($mainImg) ?>" alt="<?= e(product_alt($product)) ?>" fetchpriority="high">
                     <?php if (count($images) > 1): ?>
                         <!-- phones: swipeable strip of every photo (hidden on desktop, which uses the thumbnails) -->
                         <div class="pd-slides" data-pd-slides>
                             <?php foreach ($images as $i => $im): ?>
-                                <div class="pd-slide"><img src="<?= e(image_url($im['image_url'], $product['name'], $id)) ?>" alt="<?= e(($im['alt_text'] ?: $product['name']) . ' — photo ' . ($i + 1)) ?>" draggable="false"<?= $i ? ' loading="lazy"' : '' ?>></div>
+                                <div class="pd-slide"><img src="<?= e(image_url($im['image_url'], $product['name'], $id)) ?>" alt="<?= e(($im['alt_text'] ?: product_alt($product)) . ' — photo ' . ($i + 1)) ?>" draggable="false"<?= $i ? ' loading="lazy"' : ' fetchpriority="high"' ?>></div>
                             <?php endforeach; ?>
                         </div>
                         <div class="pd-dots" aria-hidden="true"><?php foreach ($images as $i => $im): ?><i<?= $i === 0 ? ' class="on"' : '' ?>></i><?php endforeach; ?></div>
@@ -306,7 +349,7 @@ $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
                         <?php endif; ?>
                     </div>
                     <div class="rv-write">
-                        <?php if (!$me): $rvNext = rawurlencode('products/product-details.php?id=' . $id . '#reviews'); ?>
+                        <?php if (!$me): $rvNext = rawurlencode($productPath . '#reviews'); ?>
                             <p>Have something to say about this saree? <a href="<?= url('profile/login.php?next=' . $rvNext) ?>">Log in</a> or <a href="<?= url('profile/register.php?next=' . $rvNext) ?>">create an account</a> to write a review.</p>
                         <?php elseif (!$canReview): ?>
                             <p>Customers can review this saree once it is on the store.</p>
@@ -383,7 +426,7 @@ $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
         <section class="pd-section">
             <div class="section-head-row">
                 <div><span class="lx-eyebrow">From the same collection</span><h2>You may also <em>like</em></h2></div>
-                <a class="link-more" href="<?= url('products/?category=' . rawurlencode($product['category_slug'] ?? '')) ?>">View all
+                <a class="link-more" href="<?= url(category_path((string)($product['category_slug'] ?? ''))) ?>">View all
                     <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
                 </a>
             </div>

@@ -1,8 +1,9 @@
 <?php
 /**
  * AngResham — the customer cancels their own order (any time before the courier picks it up).
- * Allowed for: the logged-in owner, the browser that placed it (guest checkout), or a visitor
- * who proved it on Track Order with the order number + the phone number used.
+ * Allowed only through can_view_order(): the logged-in owner, the browser that placed it (guest
+ * checkout), or a browser that proved it on Track Order with the order number + phone number
+ * (track-order.php remembers the order then). A phone number alone is never enough here.
  * All the follow-up (stock, refund, courier, promo code, emails) is in customer_cancel_order().
  */
 require_once __DIR__ . '/../config/config.php';
@@ -15,22 +16,24 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !verify_csrf($_POST['csrf'] ?? ''))
     redirect($back);
 }
 
+if (rate_limit_hit('cancel', client_ip(), 10, 3600) > 0) {
+    $_SESSION['flash'] = 'Too many tries — please wait a while and try again.';
+    $_SESSION['flash_type'] = 'bad';
+    redirect($back);
+}
+
 $orderId = (int)($_POST['order_id'] ?? 0);
-$stmt = db()->prepare("SELECT o.*, u.phone AS customer_phone FROM orders o JOIN users u ON u.id = o.user_id WHERE o.id = ? LIMIT 1");
+$stmt = db()->prepare("SELECT * FROM orders WHERE id = ? LIMIT 1");
 $stmt->execute([$orderId]);
 $order = $stmt->fetch();
 
-$phone = substr(preg_replace('/\D/', '', (string)($_POST['phone'] ?? '')), -10);
-$allowed = $order && (can_view_order($order)
-    || (strlen($phone) === 10 && substr(preg_replace('/\D/', '', (string)$order['customer_phone']), -10) === $phone));
-
-if (!$allowed) {
-    $_SESSION['flash'] = 'We couldn\'t verify this order. Please log in, or open it from Track Order with your phone number.';
+if (!$order || !can_view_order($order)) {
+    $_SESSION['flash'] = 'We couldn\'t verify this order. Please log in, or open it from Track Order with your order number and phone number.';
+    $_SESSION['flash_type'] = 'bad';
     redirect($back);
 }
 
 [$ok, $msg] = customer_cancel_order($orderId, (string)($_POST['reason'] ?? 'Other'));
 $_SESSION['flash'] = $msg;
 $_SESSION['flash_type'] = $ok ? 'ok' : 'bad';
-remember_order($order['order_number']);   // keep showing it to this visitor
 redirect($back);

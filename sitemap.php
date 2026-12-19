@@ -13,12 +13,13 @@ $urls = [
     ['legal/return-refund-policy.php', null, '0.3'],
     ['legal/privacy-policy.php', null, '0.2'],
     ['legal/terms-conditions.php', null, '0.2'],
+    ['legal/cookie-policy.php', null, '0.2'],
 ];
 foreach (db()->query("SELECT slug, updated_at FROM categories WHERE status = 'active' ORDER BY sort_order, id") as $c) {
-    $urls[] = ['products/?category=' . rawurlencode($c['slug']), $c['updated_at'], '0.8'];
+    $urls[] = [category_path($c['slug']), $c['updated_at'], '0.8'];
 }
-foreach (db()->query("SELECT id, updated_at FROM products WHERE status IN ('active','out_of_stock') ORDER BY id DESC LIMIT 5000") as $p) {
-    $urls[] = ['products/product-details.php?id=' . (int)$p['id'], $p['updated_at'], '0.7'];
+foreach (db()->query("SELECT id, slug, updated_at FROM products WHERE status IN ('active','out_of_stock') ORDER BY id DESC LIMIT 5000") as $p) {
+    $urls[] = [product_path((int)$p['id'], $p['slug']), $p['updated_at'], '0.7'];
 }
 
 echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";

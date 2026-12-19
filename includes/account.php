@@ -91,6 +91,10 @@ function login_failed(string $email): void {
 function login_user(array $user): void {
     session_regenerate_id(true);
     $_SESSION['user_id'] = (int)$user['id'];
+    // Read the hash fresh (it may have just been rehashed / set) so this session's stamp matches it.
+    $h = db()->prepare("SELECT password_hash FROM users WHERE id = ?");
+    $h->execute([(int)$user['id']]);
+    $_SESSION['user_mark'] = user_session_mark($h->fetchColumn() ?: null);
     if (!empty($user['email'])) { rate_limit_clear('login', normalize_email((string)$user['email']) . '|' . client_ip()); }
     db()->prepare("UPDATE users SET last_login_at = NOW() WHERE id = ?")->execute([$user['id']]);
 }
@@ -98,10 +102,18 @@ function login_user(array $user): void {
 /** Only allow redirects back into this site after login. */
 function safe_next(string $next, string $default = 'profile/'): string {
     $next = trim($next);
-    if ($next === '' || preg_match('#^(https?:)?//#i', $next) || str_contains($next, '\\') || str_contains($next, "\0")) {
+    // Only plain in-site paths: no scheme, no control characters (a TAB in "/\t/evil.com" is dropped
+    // by browsers and becomes "//evil.com"), no backslashes, and never a "//" start once tidied.
+    if ($next === '' || preg_match('/[\x00-\x20\x7F\\\\]|%(?:[01][0-9a-f]|7f|5c)/i', $next)
+        || !preg_match('#^[A-Za-z0-9/_\-.~?=&%\#+]+$#', $next)
+        || preg_match('#^[a-z][a-z0-9+.\-]*:#i', $next)) {
         return $default;
     }
-    return ltrim($next, '/');
+    $next = ltrim($next, '/');
+    if ($next === '' || preg_match('#^[^?]*//#', rawurldecode($next))) {
+        return $default;
+    }
+    return $next;
 }
 
 /* ---------------------------------------------------------------------------
@@ -169,7 +181,7 @@ function send_stock_alerts(int $productId): int {
         $rows = $a->fetchAll();
         if (!$rows) { return 0; }
 
-        $link = abs_url('products/product-details.php?id=' . $productId);
+        $link = abs_url(product_path($productId));
         $html = mail_layout('It\'s back in stock',
             '<p>Good news — <b>' . e($prod['name']) . '</b> is available again at ' . e(money($prod['selling_price'])) . '.</p><p>Popular sarees sell out quickly, so we wanted you to hear first.</p>',
             'Shop it now', $link);

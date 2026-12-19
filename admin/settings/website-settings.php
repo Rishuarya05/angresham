@@ -84,7 +84,7 @@ $waSet = whatsapp_configured();
             <div class="form-field"><label>Grievance officer — email</label><input type="email" name="grievance_email" value="<?= e(get_setting('grievance_email', '')) ?>" placeholder="Defaults to the support email"></div>
             <div class="form-field"><label>City for legal matters</label><input name="jurisdiction_city" value="<?= e(get_setting('jurisdiction_city', '')) ?>" placeholder="e.g. Varanasi"><small class="hint">Courts of this city handle disputes (Terms &amp; Conditions).</small></div>
             <div class="form-field"><label>Country of origin of the sarees</label><input name="country_of_origin" value="<?= e(get_setting('country_of_origin', 'India')) ?>" placeholder="India"><small class="hint">Shown on every product page (required by law).</small></div>
-            <div class="form-field full"><label>Address for returns</label><textarea name="return_address" rows="3"><?= e(return_address()) ?></textarea><small class="hint">Shown in the Cancellation, Return &amp; Refund Policy.</small></div>
+            <div class="form-field full"><label>Address for returns</label><textarea name="return_address" rows="3" placeholder="Empty = your business address below"><?= e((string)get_setting('return_address', '')) ?></textarea><small class="hint">Shown in the Cancellation, Return &amp; Refund Policy. Leave empty to use the business address.</small></div>
         </div>
     </div>
 
@@ -124,7 +124,7 @@ $waSet = whatsapp_configured();
             Photos uploaded earlier can be shrunk from <a href="<?= url('admin/settings/launch.php#storage') ?>">Launch checklist → Storage</a>.
             <?php if (!$gdOk): ?><br><b>Note:</b> this server's PHP has no image library (GD with WebP), so only the browser-side compression works — ask your host to enable the PHP <code>gd</code> extension.<?php endif; ?></p>
     </details>
-    <script>if (location.hash === '#photos') { var ph = document.getElementById('photos'); if (ph) ph.open = true; }</script>
+    <script<?= csp_nonce_attr() ?>>if (location.hash === '#photos') { var ph = document.getElementById('photos'); if (ph) ph.open = true; }</script>
     <div class="form-actions"><button class="btn btn-primary">Save website settings</button></div>
 </form>
 <?php require_once ROOT_PATH . '/includes/admin-footer.php'; ?>

@@ -6,6 +6,18 @@ require_once ROOT_PATH . '/includes/admin-orders.php';
 require_admin();
 
 $id = (int)($_GET['id'] ?? 0);
+
+// "I've checked it in Razorpay" for a payment confirmed while Razorpay wasn't answering
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'payment_checked') {
+    if (!verify_csrf($_POST['csrf'] ?? '')) {
+        $_SESSION['admin_flash'] = ['bad', 'Your session expired — please try again.'];
+    } else {
+        log_activity('payment_checked', 'order', $id, 'Admin confirmed the payment shows "captured" in Razorpay', 'admin:' . (current_admin()['email'] ?? ''));
+        $_SESSION['admin_flash'] = ['ok', 'Noted — this order can be shipped now.'];
+    }
+    redirect('admin/orders/order-details.php?id=' . $id);
+}
+
 $stmt = db()->prepare(
     "SELECT o.*, u.full_name AS customer_name, u.phone AS customer_phone, u.email AS customer_email, u.id AS customer_id,
             a.full_name AS ship_name, a.phone AS ship_phone, a.address_line1, a.address_line2, a.city, a.state, a.pincode,
@@ -38,6 +50,27 @@ $statusOptions = ['pending' => 'Pending', 'confirmed' => 'Confirmed', 'processin
 $payBadge = ['paid' => 'ok', 'unpaid' => 'warn', 'failed' => 'bad', 'refunded' => 'muted', 'partial_refund' => 'muted'][$order['payment_status']] ?? 'muted';
 $custWa = substr(preg_replace('/\D/', '', (string)($order['ship_phone'] ?: $order['customer_phone'])), -10);
 
+// Free one-tap "shipping update" on WhatsApp: opens a chat with the customer and a ready-written message
+// (courier, tracking number, tracking link). The admin just presses Send — no WhatsApp API or fees.
+$waShipUrl = '';
+if (strlen($custWa) === 10 && $shipment && !order_called_off($order)
+    && (trim((string)$shipment['awb_code']) !== '' || trim((string)$shipment['tracking_url']) !== '')) {
+    $firstName = trim(strtok((string)($order['ship_name'] ?: $order['customer_name']), ' ') ?: '');
+    $delivered = $order['order_status'] === 'delivered' || $shipment['status'] === 'delivered';
+    $lines = ['Hello' . ($firstName !== '' ? ' ' . $firstName : '') . ' 🌸',
+              $delivered ? 'Your AngResham order ' . $order['order_number'] . ' has been delivered. We hope you love your saree!'
+                         : 'Good news: your AngResham order ' . $order['order_number'] . ' is on its way.'];
+    if (!$delivered) {
+        if (trim((string)$shipment['courier_name']) !== '') { $lines[] = 'Courier: ' . trim($shipment['courier_name']); }
+        if (trim((string)$shipment['awb_code']) !== '')     { $lines[] = 'Tracking number: ' . trim($shipment['awb_code']); }
+        $trackLink = preg_match('#^https://#i', trim((string)$shipment['tracking_url'])) ? trim($shipment['tracking_url'])
+                   : abs_url('orders/track-order.php?order=' . rawurlencode($order['order_number']));
+        $lines[] = 'Track it here: ' . $trackLink;
+    }
+    $lines[] = 'Thank you for shopping with us!';
+    $waShipUrl = 'https://wa.me/91' . $custWa . '?text=' . rawurlencode(implode("\n", $lines));
+}
+
 // Progress steps
 $steps = ['confirmed' => 'Confirmed', 'processing' => 'Packed', 'shipped' => 'Shipped', 'delivered' => 'Delivered'];
 $rank  = ['pending' => 0, 'confirmed' => 1, 'processing' => 2, 'shipped' => 3, 'delivered' => 4, 'return_requested' => 4, 'returned' => 4, 'refund_requested' => 1, 'refunded' => 4, 'cancelled' => 0][$order['order_status']] ?? 0;
@@ -48,9 +81,18 @@ $admin_subtitle   = 'Placed ' . date('d M Y, h:i A', strtotime($order['placed_at
 $admin_breadcrumb = [['Dashboard', url('admin/dashboard.php')], ['Orders', url('admin/orders/manage-orders.php')], [$order['order_number'], null]];
 $admin_actions    = (invoice_available($order)
                         ? '<a class="btn btn-outline" target="_blank" rel="noopener" href="' . e(url('orders/invoice.php?order=' . rawurlencode($order['order_number']))) . '">' . aico('invoice', 16) . ' Invoice</a>' : '')
-                  . (strlen($custWa) === 10 ? '<a class="btn btn-outline" target="_blank" rel="noopener" href="https://wa.me/91' . e($custWa) . '?text=' . rawurlencode('Hello ' . $order['customer_name'] . ', regarding your AngResham order ' . $order['order_number'] . ':') . '">' . aico('whatsapp', 16) . ' WhatsApp</a>' : '');
+                  . (strlen($custWa) === 10 ? '<a class="btn btn-outline" target="_blank" rel="noopener" href="https://wa.me/91' . e($custWa) . '?text=' . rawurlencode('Hello ' . $order['customer_name'] . ', regarding your AngResham order ' . $order['order_number'] . ':') . '">' . aico('whatsapp', 16) . ' WhatsApp</a>' : '')
+                  . ($waShipUrl !== '' ? '<a class="btn btn-outline" target="_blank" rel="noopener" href="' . e($waShipUrl) . '" title="Opens WhatsApp with the tracking details written for you — just press Send">' . aico('whatsapp', 16) . ' Send ' . ($order['order_status'] === 'delivered' ? 'delivery' : 'shipping') . ' update</a>' : '');
 require_once ROOT_PATH . '/includes/admin-header.php';
 ?>
+<?php if (!$isCod && order_paid($order) && order_payment_unchecked($id)): ?>
+<div class="alert warn"><?= aico('alert', 18) ?>
+    <span><b>Check this payment in Razorpay before shipping.</b> Razorpay didn't answer when this order was paid, so it was confirmed on the payment signature alone
+    (payment <b><?= e((string)($payment['razorpay_payment_id'] ?? '')) ?></b>). The courier isn't booked automatically until it's confirmed — the store re-checks every few minutes.</span>
+    <form method="post"><?= csrf_field() ?><input type="hidden" name="action" value="payment_checked">
+        <button class="btn btn-outline btn-sm" data-confirm="You've seen this payment as &quot;captured&quot; in your Razorpay dashboard?">It's captured</button></form>
+</div>
+<?php endif; ?>
 <div class="order-hero panel">
     <div class="oh-top">
         <span class="badge <?= $osClass ?> lg"><?= e($osLabel) ?></span>
@@ -226,7 +268,7 @@ require_once ROOT_PATH . '/includes/admin-header.php';
     </div>
 </div>
 
-<script>
+<script<?= csp_nonce_attr() ?>>
 document.addEventListener('DOMContentLoaded', function () {
     function wire(btn, url, okMsg, busy, idle, ask) {
         if (!btn) return;

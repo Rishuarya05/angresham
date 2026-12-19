@@ -43,13 +43,7 @@ if (PHP_SAPI !== 'cli') {
     if (!headers_sent()) {
         header('X-Content-Type-Options: nosniff');
         header('X-Frame-Options: SAMEORIGIN');
-        // What pages may load: our own files, Google Fonts and Razorpay. Adding another outside service
-        // (analytics, chat widget…) means adding its address here, otherwise the browser blocks it.
-        header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://*.razorpay.com; "
-            . "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.razorpay.com; font-src 'self' data: https://fonts.gstatic.com https://*.razorpay.com; "
-            . "img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' blob: https://*.razorpay.com; "
-            . "frame-src 'self' https://*.razorpay.com; worker-src 'self' blob:; manifest-src 'self'; "
-            . "object-src 'none'; base-uri 'self'; form-action 'self' https://*.razorpay.com; frame-ancestors 'self'");
+        // Content-Security-Policy is sent just below, once BASE_URL is known (it names the report address).
         header('Referrer-Policy: strict-origin-when-cross-origin');
         header('Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()');
         if (APP_ENV === 'production' && APP_HTTPS) { header('Strict-Transport-Security: max-age=31536000'); }
@@ -99,10 +93,48 @@ if (!defined('BASE_URL')) {
     define('BASE_URL', $base === '' ? '/' : $base);
 }
 
+// ---- Content-Security-Policy: what pages may load. Our own files and Razorpay only (fonts are self-hosted).
+// Adding another outside service (analytics, chat widget…) means adding its address here, or the browser blocks it.
+// Scripts: every inline <script> carries the per-request nonce (csp_nonce_attr()); buttons use data-… attributes
+// handled by assets/js/actions.js instead of onclick="…". Until 'csp_strict' is true in config/environment.php,
+// inline scripts are still allowed and the strict rule only REPORTS what it would block (to csp-report.php →
+// logs/csp-reports.log, shown on the Launch checklist). Turn it on once that log stays empty on the live site.
+define('CSP_NONCE', base64_encode(random_bytes(16)));
+define('CSP_STRICT', !empty($agEnv['csp_strict']));
+if (PHP_SAPI !== 'cli' && !headers_sent()) {
+    $agScriptStrict = "script-src 'self' 'nonce-" . CSP_NONCE . "' https://*.razorpay.com";
+    $agReport       = rtrim(BASE_URL, '/') . '/csp-report.php';
+    header("Content-Security-Policy: default-src 'self'; "
+        . (CSP_STRICT ? $agScriptStrict : "script-src 'self' 'unsafe-inline' https://*.razorpay.com") . "; "
+        . "style-src 'self' 'unsafe-inline' https://*.razorpay.com; font-src 'self' data: https://*.razorpay.com; "
+        . "img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' blob: https://*.razorpay.com; "
+        . "frame-src 'self' https://*.razorpay.com; worker-src 'self' blob:; manifest-src 'self'; "
+        . "object-src 'none'; base-uri 'self'; form-action 'self' https://*.razorpay.com; frame-ancestors 'self'"
+        . (CSP_STRICT ? "; report-uri " . $agReport : ''));
+    if (!CSP_STRICT) {
+        header("Content-Security-Policy-Report-Only: " . $agScriptStrict . "; report-uri " . $agReport);
+    }
+    unset($agScriptStrict, $agReport);
+}
+
+/** ' nonce="…"' for an inline <script> tag, so the security policy lets it run. */
+function csp_nonce_attr(): string {
+    return ' nonce="' . CSP_NONCE . '"';
+}
+
 // ---- Site constants ----
 define('SITE_NAME', 'AngResham');
 define('SITE_TAGLINE', 'Grace in Every Drape');
 define('CURRENCY', '₹');
+
+// ---- Storefront links only ever carry plain text values. "?category[]=x" would otherwise reach
+// trim() as an array and crash the page, so such values are dropped (admin bulk tools use arrays). ----
+if (PHP_SAPI !== 'cli' && !preg_match('#/admin/#', (string)($_SERVER['SCRIPT_NAME'] ?? ''))) {
+    foreach ($_GET as $agK => $agV) {
+        if (is_array($agV)) { unset($_GET[$agK], $_REQUEST[$agK]); }
+    }
+    unset($agK, $agV);
+}
 
 // ---- Core includes ----
 require_once __DIR__ . '/db.php';

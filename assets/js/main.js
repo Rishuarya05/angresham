@@ -195,6 +195,7 @@
         recentSearches() { return read(RECENT_KEY); },
         pushRecentSearch(q) {
             q = (q || '').trim(); if (!q) return;
+            if (window.AGConsent && !AGConsent.allows('preferences')) return;   // needs "Preferences" consent
             let list = read(RECENT_KEY).filter(x => x.toLowerCase() !== q.toLowerCase());
             list.unshift(q); list = list.slice(0, 8); write(RECENT_KEY, list);
         }

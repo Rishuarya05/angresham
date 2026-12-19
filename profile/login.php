@@ -54,8 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Too many attempts. Please try again in ' . max(1, (int)ceil($adminWait / 60)) . ' minute(s).';
         } elseif ($adm && password_verify($password, $adm['password_hash'])) {
             // admin email + admin password → straight into the admin panel
-            login_admin($adm, 'store');
-            redirect('admin/dashboard.php');
+            redirect(login_admin($adm, 'store'));   // dashboard, or the emailed-code page on a new browser
         } else {
             // a wrong admin password counts toward the admin lockout — unless it turns out to be this person's customer password
             $fail = function () use ($email, $adm) { login_failed($email); if ($adm) { admin_login_failed(); } };
