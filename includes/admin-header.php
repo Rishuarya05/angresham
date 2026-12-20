@@ -140,6 +140,7 @@ $cmdHelp = function (string $q, string $a, string $path, string $kw = '') use (&
     $cmdItems[] = ['group' => 'How do I…', 'icon' => 'sparkle', 'title' => $q, 'sub' => $a, 'url' => url($path), 'kw' => $kw];
 };
 $cmdHelp('How do I add a new saree?', 'Catalogue → Add saree → fill details, drop photos → Publish.', 'admin/products/add-product.php', 'product');
+$cmdHelp('How do I make a saree come first in search?', 'Products → Edit → "Search keywords" → type the word customers search for → Save.', 'admin/products/manage-products.php', 'keyword keywords tag pin');
 $cmdHelp('How do I ship orders?', 'Orders → "To pack" → tick orders → Create shipments → Packing slips → add courier & AWB.', 'admin/orders/manage-orders.php?status=to_pack', 'dispatch courier');
 $cmdHelp('How do I add tracking numbers for many orders?', 'Shipments → "Add tracking numbers in bulk" → upload order, courier, awb CSV.', 'admin/shipments/manage-shipments.php#import', 'awb');
 $cmdHelp('How do I mark an order delivered?', 'Open the order → "Next step: Mark delivered". COD becomes paid automatically.', 'admin/orders/manage-orders.php?status=shipped', 'complete');

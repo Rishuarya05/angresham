@@ -86,9 +86,8 @@ $onlinePay    = razorpay_ready();
                 <div class="footer-col-body">
                     <a href="<?= url('products/') ?>">All Sarees</a>
                     <a href="<?= url('products/?sort=latest') ?>">New Arrivals</a>
-                    <a href="<?= url(shop_path('silk-sarees', 'silk')) ?>">Silk Sarees</a>
-                    <a href="<?= url(shop_path('banarasi-sarees', 'banarasi')) ?>">Banarasi</a>
-                    <a href="<?= url(shop_path('wedding-sarees', 'wedding')) ?>">Wedding</a>
+                    <?php foreach (shop_links([['Silk Sarees', 'silk-sarees', 'silk'], ['Banarasi', 'banarasi-sarees', 'banarasi'], ['Wedding', 'wedding-sarees', 'wedding']], 3) as $ft_l => $ft_p): ?><a href="<?= url($ft_p) ?>"><?= e($ft_l) ?></a>
+                    <?php endforeach; ?>
                 </div>
             </div>
             <div class="footer-col">

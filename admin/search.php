@@ -18,9 +18,10 @@ foreach ($run("SELECT o.id, o.order_number, o.order_status, o.total_amount, u.fu
               'sub' => order_status_label($o['order_status'])[0] . ' · ' . money($o['total_amount']) . ' · ' . $o['phone'],
               'url' => url('admin/orders/order-details.php?id=' . (int)$o['id'])];
 }
+$kw = db_has_column('products', 'keywords') ? ' OR p.keywords LIKE ?' : '';
 foreach ($run("SELECT p.id, p.name, p.sku, p.stock_quantity, p.status, p.selling_price FROM products p
-                WHERE p.name LIKE ? OR p.sku LIKE ? OR p.color LIKE ? OR p.fabric LIKE ?
-                ORDER BY p.id DESC LIMIT 6", [$like, $like, $like, $like]) as $p) {
+                WHERE p.name LIKE ? OR p.sku LIKE ? OR p.color LIKE ? OR p.fabric LIKE ?$kw
+                ORDER BY p.id DESC LIMIT 6", array_fill(0, $kw ? 5 : 4, $like)) as $p) {
     $state = ['active' => 'Live', 'draft' => 'Draft', 'inactive' => 'Hidden', 'out_of_stock' => 'Sold out'][$p['status']] ?? $p['status'];
     $out[] = ['group' => 'Sarees', 'icon' => 'products', 'title' => $p['name'],
               'sub' => trim(($p['sku'] ? $p['sku'] . ' · ' : '') . money($p['selling_price']) . ' · ' . (int)$p['stock_quantity'] . ' in stock · ' . $state),

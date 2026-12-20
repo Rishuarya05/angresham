@@ -10,7 +10,7 @@ const PRODUCT_STATUSES = ['active' => 'Live on store', 'draft' => 'Draft (hidden
 /** Field values from POST, falling back to $base (the product row when editing). */
 function product_form_values(array $base = []): array {
     $keys = ['name','category_id','sku','short_description','description','fabric','color','blouse_color','saree_length',
-             'occasion','care_instructions','mrp','selling_price','stock_quantity','status','hsn_code','gst_rate'];
+             'occasion','care_instructions','keywords','mrp','selling_price','stock_quantity','status','hsn_code','gst_rate'];
     $v = [];
     foreach ($keys as $k) { $v[$k] = (string)($_POST[$k] ?? ($base[$k] ?? '')); }
     $v['blouse_piece_available'] = $_SERVER['REQUEST_METHOD'] === 'POST' ? isset($_POST['blouse_piece_available']) : (int)($base['blouse_piece_available'] ?? 1) === 1;
@@ -96,6 +96,10 @@ function product_save_from_post(int $id = 0): array {
         db()->prepare("UPDATE products SET hsn_code = ?, gst_rate = ? WHERE id = ?")->execute([$hsn ?: null, $rate === '' ? null : (float)$rate, $id]);
     }
 
+    if (isset($_POST['keywords']) && db_has_column('products', 'keywords')) {
+        db()->prepare("UPDATE products SET keywords = ? WHERE id = ?")->execute([implode(', ', clean_keywords((string)$_POST['keywords'])) ?: null, $id]);
+    }
+
     // Photos
     if (!empty($_FILES['images']['name'][0])) {
         $existing = (int)db()->query("SELECT COUNT(*) FROM product_images WHERE product_id = " . (int)$id)->fetchColumn();
@@ -110,6 +114,17 @@ function product_save_from_post(int $id = 0): array {
         $notes[] = 'Back-in-stock email sent to ' . $alerted . ' waiting customer' . ($alerted === 1 ? '' : 's') . '.';
     }
     return [[], $id, $notes];
+}
+
+/** Keywords already used on sarees, most used first (offered as one-tap suggestions in the form). */
+function product_known_keywords(int $max = 12): array {
+    if (!db_has_column('products', 'keywords')) { return []; }
+    $n = []; $label = [];
+    foreach (db()->query("SELECT keywords FROM products WHERE keywords IS NOT NULL AND keywords <> ''")->fetchAll(PDO::FETCH_COLUMN) as $row) {
+        foreach (clean_keywords((string)$row) as $k) { $l = mb_strtolower($k); $n[$l] = ($n[$l] ?? 0) + 1; $label[$l] ??= $k; }
+    }
+    arsort($n);
+    return array_values(array_map(fn($l) => $label[$l], array_slice(array_map('strval', array_keys($n)), 0, $max)));
 }
 
 /** Remove one photo or make it the main one (edit page). */

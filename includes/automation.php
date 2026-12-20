@@ -758,12 +758,12 @@ function auto_job_review_requests(): int {
         if ($items) {
             $links = '';
             foreach ($items as $i) {
-                $links .= '<p style="margin:8px 0;"><a href="' . e(abs_url(product_path((int)$i['product_id']) . '#reviews')) . '" style="color:#6E1124;font-weight:bold;">★ Review ' . e($i['product_name']) . '</a></p>';
+                $links .= '<p style="margin:8px 0;"><a href="' . e(abs_url(product_path((int)$i['product_id']) . '#write-review')) . '" style="color:#6E1124;font-weight:bold;">★ Review ' . e($i['product_name']) . '</a></p>';
             }
             send_mail($o['email'], (string)$o['full_name'], 'How is your saree? — AngResham', mail_layout(
                 'How is your saree?',
                 '<p>Hello ' . e($o['full_name']) . ',</p><p>We hope order <b>' . e($o['order_number']) . '</b> arrived beautifully. A few words from you help other shoppers choose — it takes less than a minute.</p>' . $links . reminders_footer((int)$o['user_id']),
-                'Write a review', abs_url(product_path((int)$items[0]['product_id']) . '#reviews')));
+                'Write a review', abs_url(product_path((int)$items[0]['product_id']) . '#write-review')));
             $n++;
         }
         log_activity('review_request', 'order', (int)$o['id'], $items ? 'Review request emailed' : 'Already reviewed — no email');

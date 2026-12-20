@@ -95,6 +95,7 @@ function home_occasion_default(): array {
  * Hand-picked tiles use the category's name, its short description (or how many sarees it has) and its photo.
  */
 function home_occasion_tiles(array $cats): array {
+    $cats = stocked_categories($cats);      // a tile never opens an empty page
     $s = home_section('occasion');
     if ($s['mode'] === 'manual') {
         $byId = [];

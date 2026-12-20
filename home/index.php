@@ -8,6 +8,7 @@ $cats = db()->query(
     "SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.category_id = c.id AND p.status IN ('active','out_of_stock')) AS product_count
        FROM categories c WHERE c.status = 'active' AND c.parent_id IS NULL ORDER BY c.sort_order, c.id"
 )->fetchAll();
+$cats = stocked_categories($cats);   // an empty category would open an empty page
 
 $arrivals = fetch_products("WHERE p.status='active' ORDER BY p.created_at DESC, p.id DESC", [], 8);
 
@@ -47,6 +48,10 @@ $occasions = home_occasion_tiles($cats);
 
 // Bridal trousseau collage — the admin's picks, topped up with Featured / wedding sarees
 $bridal = home_bridal_products();
+
+// The bridal section's two links open sarees that exist: the collection named, else the closest one the store has
+$weddingPath = shop_path('wedding-sarees', 'wedding');
+$bridalLinks = shop_links([['Banarasi collection', 'banarasi-sarees', 'banarasi'], ['Silk collection', 'silk-sarees', 'silk']], 1);
 
 // Words from our patrons — real, approved 4–5★ reviews only (section hidden when there are none)
 $patrons = [];
@@ -142,7 +147,7 @@ require_once __DIR__ . '/../includes/header.php';
                         <a href="<?= e($hlink) ?>" class="btn btn-primary btn-lux" data-magnetic>Shop Now
                             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
                         </a>
-                        <a href="<?= url(shop_path('wedding-sarees', 'wedding')) ?>" class="hero-link">The Wedding Edit</a>
+                        <?php if ($weddingPath !== 'products/'): ?><a href="<?= url($weddingPath) ?>" class="hero-link">The Wedding Edit</a><?php endif; ?>
                     </div>
                 </div>
             </div>
@@ -214,7 +219,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <span class="lx-eyebrow">Fresh off the loom</span>
                 <h2>New Arrivals</h2>
             </div>
-            <a class="link-more" href="<?= url('products/') ?>">View All
+            <a class="link-more" href="<?= url('products/?sort=latest') ?>">View All
                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
             </a>
         </div>
@@ -336,8 +341,8 @@ require_once __DIR__ . '/../includes/header.php';
                 <li><span>✦</span> Help choosing on WhatsApp or by email</li>
             </ul>
             <div class="bridal-ctas">
-                <a class="btn btn-gold btn-lux" href="<?= url(shop_path('wedding-sarees', 'wedding')) ?>" data-magnetic>Explore the Wedding Edit</a>
-                <a class="hero-link bridal-link" href="<?= url(shop_path('banarasi-sarees', 'banarasi')) ?>">Banarasi collection</a>
+                <a class="btn btn-gold btn-lux" href="<?= url($weddingPath) ?>" data-magnetic><?= $weddingPath !== 'products/' ? 'Explore the Wedding Edit' : 'Explore all sarees' ?></a>
+                <?php foreach ($bridalLinks as $blLabel => $blPath): ?><a class="hero-link bridal-link" href="<?= url($blPath) ?>"><?= e($blLabel) ?></a><?php endforeach; ?>
             </div>
         </div>
         <div class="bridal-art">

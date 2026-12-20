@@ -6,7 +6,7 @@ $biz  = business_info();
 $free = (int)get_setting('free_shipping_above', 1499);
 $ship = (int)get_setting('shipping_charge', 79);
 $p    = db()->query("SELECT COUNT(*) AS n, MIN(selling_price) AS lo, MAX(selling_price) AS hi FROM products WHERE status = 'active'")->fetch();
-$cats = db()->query("SELECT name, slug FROM categories WHERE status = 'active' ORDER BY sort_order, id")->fetchAll();
+$cats = stocked_categories(db()->query("SELECT name, slug FROM categories WHERE status = 'active' ORDER BY sort_order, id")->fetchAll());
 
 echo '# ' . $biz['brand'] . "\n\n";
 echo '> ' . $biz['brand'] . " is an Indian online store for sarees. Prices are in Indian rupees and include all taxes. Delivery within India.\n\n";

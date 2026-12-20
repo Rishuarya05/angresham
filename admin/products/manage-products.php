@@ -37,8 +37,9 @@ $cat    = (int)($_GET['cat'] ?? 0);
 
 $where = []; $params = [];
 if ($q !== '') {
-    $where[] = '(p.name LIKE ? OR p.sku LIKE ? OR p.color LIKE ? OR p.fabric LIKE ? OR c.name LIKE ?)';
-    $like = "%$q%"; array_push($params, $like, $like, $like, $like, $like);
+    $kw = db_has_column('products', 'keywords') ? ' OR p.keywords LIKE ?' : '';
+    $where[] = "(p.name LIKE ? OR p.sku LIKE ? OR p.color LIKE ? OR p.fabric LIKE ? OR c.name LIKE ?$kw)";
+    $like = "%$q%"; array_push($params, ...array_fill(0, $kw ? 6 : 5, $like));
 }
 if ($cat > 0) { $where[] = 'p.category_id = ?'; $params[] = $cat; }
 elseif ($cat === -1) { $where[] = 'p.category_id IS NULL'; }   // "No category"

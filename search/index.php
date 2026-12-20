@@ -5,7 +5,7 @@ require_once __DIR__ . '/../config/config.php';
 $q = trim($_GET['q'] ?? '');
 $results = $q !== '' ? search_products($q) : [];
 
-$popular = ['Pink Saree', 'Silk Saree', 'Wedding Saree', 'Banarasi Saree', 'Saree under 2000', 'Red Saree', 'Green Saree', 'Party Wear Saree'];
+$popular = $q === '' ? search_popular_terms() : [];   // only ones that find something
 
 $page_title     = ($q !== '' ? 'Search: ' . $q : 'Search') . ' — AngResham';
 $page_css       = [url('products/product.css'), url('search/search.css')];
@@ -30,7 +30,7 @@ include __DIR__ . '/../includes/page-hero.php';
         <div class="search-row">
             <form class="search-field-lg" id="searchForm" action="<?= url('search/') ?>" method="get" role="search">
                 <svg class="s-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
-                <input type="search" id="searchInput" name="q" value="<?= e($q) ?>" placeholder="Search for sarees, color, fabric, occasion…" autocomplete="off" <?= $q === '' ? 'autofocus' : '' ?>>
+                <input type="search" id="searchInput" name="q" value="<?= e($q) ?>" placeholder="Search for sarees, color, fabric, occasion…" aria-label="Search for sarees" autocomplete="off" data-type-hints <?= $q === '' ? 'autofocus' : '' ?>>
                 <button type="button" id="clearSearch" class="s-clear <?= $q === '' ? 'hide' : '' ?>" aria-label="Clear search">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
                 </button>
@@ -50,7 +50,7 @@ include __DIR__ . '/../includes/page-hero.php';
                 </div>
                 <div class="chip-wrap" id="recentChips"></div>
             </div>
-            <div class="suggest-block">
+            <?php if ($popular): ?><div class="suggest-block">
                 <div class="suggest-head">
                     <h2>
                         <span class="sh-ico flame"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 2.5c2.4 3 4.5 5.4 4.5 8.9a4.5 4.5 0 0 1-9 0c0-1.4.5-2.5 1.3-3.5.5 1.8 1.4 2.6 2.2 2.9-.5-3 .3-5.6 1-8.2Z"/></svg></span>
@@ -65,7 +65,7 @@ include __DIR__ . '/../includes/page-hero.php';
                         </button>
                     <?php endforeach; ?>
                 </div>
-            </div>
+            </div><?php endif; ?>
         </div>
 
         <!-- Results header: query summary, product count, filter link -->

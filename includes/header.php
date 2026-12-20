@@ -92,6 +92,7 @@ $active_nav = $active_nav ?? '';
     <script<?= csp_nonce_attr() ?>>
         document.documentElement.classList.add('js');
         window.AG_BASE = "<?= e(rtrim(BASE_URL, '/')) ?>";
+        window.AG_HINTS = <?= json_encode(search_hint_words(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;   // words the search box types by itself
         /* a photo that can't be loaded becomes the store's placeholder, never a broken-image icon */
         document.addEventListener('error', function (e) {
             var i = e.target;

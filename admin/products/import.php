@@ -2,7 +2,8 @@
 /**
  * AngResham — Admin: update prices / stock / status for many sarees from a CSV.
  * Matches rows by SKU (or by id when there's no SKU). Only the columns present are changed:
- *   sku, selling_price, mrp, stock, status (active|draft|inactive|out_of_stock), featured (yes|no)
+ *   sku, selling_price, mrp, stock, status (active|draft|inactive|out_of_stock), featured (yes|no),
+ *   keywords (separated by commas; an empty cell leaves them as they are, a single "-" clears them)
  * Tip: Export CSV, edit it in Excel / Google Sheets, import it back.
  */
 require_once __DIR__ . '/../../config/config.php';
@@ -69,6 +70,9 @@ while (($row = fgetcsv($fh)) !== false) {
     $synced = stock_status_for($newStock, $newStatus);
     if ($synced !== $p['status']) { $set[] = 'status = ?'; $vals[] = $synced; }
     if ($feat !== null && $feat !== '') { $set[] = 'is_featured = ?'; $vals[] = in_array(strtolower($feat), ['yes', 'y', '1', 'true'], true) ? 1 : 0; }
+
+    $kw = $get('keywords');
+    if ($kw !== null && $kw !== '' && db_has_column('products', 'keywords')) { $set[] = 'keywords = ?'; $vals[] = $kw === '-' ? null : (implode(', ', clean_keywords($kw)) ?: null); }
 
     if (!$set) { $unchanged++; continue; }
     $vals[] = (int)$p['id'];

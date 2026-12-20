@@ -3,12 +3,31 @@
    1. Review form: up to N photos, made smaller in the browser before upload
       (phone photos are 3–8 MB; they leave as ~150–400 KB), with previews and ✕ to drop one.
       The word beside the stars follows the chosen star ("Loved it").
+      The form stays folded until "Write a review" (or the address ends in #write-review, e.g. after signing in).
    2. Photos under a review open large in a simple viewer (← → / swipe, Esc closes).
    ===================================================== */
 (function () {
     'use strict';
 
     /* ---------- 1. the review form ---------- */
+    var sheet = document.getElementById('rvForm'), openBtn = document.querySelector('[data-rv-open]');
+    if (sheet && openBtn) {
+        var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var fold = function (open, jump) {
+            sheet.hidden = !open;
+            sheet.classList.toggle('is-opening', open);
+            openBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            if (open && jump) {
+                sheet.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'start' });
+                (sheet.querySelector('input[name="rating"]:checked') || sheet.querySelector('input[name="rating"]')).focus({ preventScroll: true });
+            }
+        };
+        openBtn.setAttribute('aria-expanded', sheet.hidden ? 'false' : 'true');
+        openBtn.addEventListener('click', function () { fold(sheet.hidden, true); });
+        sheet.querySelector('[data-rv-close]').addEventListener('click', function () { fold(false); openBtn.focus(); });
+        if (location.hash === '#write-review') fold(true);
+        window.addEventListener('hashchange', function () { if (location.hash === '#write-review') fold(true, true); });
+    }
     var word = document.querySelector('[data-rv-word]');
     if (word) {
         word.parentNode.addEventListener('change', function (e) {

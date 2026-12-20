@@ -11,11 +11,11 @@ header('Content-Type: text/csv; charset=utf-8');
 header('Content-Disposition: attachment; filename="angresham-products-' . date('Y-m-d') . '.csv"');
 $out = fopen('php://output', 'w');
 fwrite($out, "\xEF\xBB\xBF");
-fputcsv($out, ['sku', 'name', 'category', 'selling_price', 'mrp', 'stock', 'status', 'featured', 'fabric', 'color', 'occasion', 'id']);
+fputcsv($out, ['sku', 'name', 'category', 'selling_price', 'mrp', 'stock', 'status', 'featured', 'fabric', 'color', 'occasion', 'keywords', 'id']);
 $n = 0;
 foreach (db()->query($sql) as $p) {
     $n++;
-    fputcsv($out, [$p['sku'], $p['name'], $p['category'], $p['selling_price'], $p['mrp'], $p['stock_quantity'], $p['status'], $p['is_featured'] ? 'yes' : 'no', $p['fabric'], $p['color'], $p['occasion'], $p['id']]);
+    fputcsv($out, [$p['sku'], $p['name'], $p['category'], $p['selling_price'], $p['mrp'], $p['stock_quantity'], $p['status'], $p['is_featured'] ? 'yes' : 'no', $p['fabric'], $p['color'], $p['occasion'], $p['keywords'] ?? '', $p['id']]);
 }
 fclose($out);
 log_activity('bulk', 'store', null, "Exported {$n} products to CSV", 'admin');

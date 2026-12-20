@@ -50,6 +50,7 @@ $admin_actions    = '<a class="btn btn-outline" target="_blank" rel="noopener" h
 $admin_help = [
     ['image', 'Add photos, remove one with ×, or click <b>Make main</b> to change the cover.'],
     ['external', '<b>View on store</b> / <b>Preview</b> opens the product page — hidden sarees are visible only to you.'],
+    ['search', 'Add <b>Search keywords</b>: whoever searches for one sees this saree first.'],
     ['check', 'Raising stock from 0 puts it back on sale and emails "Notify me" customers.'],
 ];
 require_once ROOT_PATH . '/includes/admin-header.php';

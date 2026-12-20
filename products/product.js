@@ -41,6 +41,33 @@
         return p;
     }
 
+    // The page name, trail and filter buttons follow the chosen filters, so the page never says one thing and shows another
+    function setHeading(h) {
+        const put = function (sel, text) { document.querySelectorAll(sel).forEach(function (el) { el.textContent = text; }); };
+        put('.header-title', h.name);
+        put('.lx-phero-sub', h.sub);
+        Object.keys(h.tiles).forEach(function (k) { put('[data-tile="' + k + '"]', h.tiles[k]); });
+        const t = document.querySelector('.lx-phero-title');
+        if (t) {
+            t.textContent = h.title + ' ';
+            if (h.accent) { const em = document.createElement('em'); em.textContent = h.accent; t.appendChild(em); }
+        }
+        const trail = document.querySelector('.lx-crumbs');
+        if (trail) {
+            while (trail.children.length > 1) trail.lastElementChild.remove();      // "Home" stays
+            const add = function (text, href) {
+                const sep = document.createElement('span'); sep.className = 'sep'; sep.setAttribute('aria-hidden', 'true'); sep.textContent = '✦';
+                const el = document.createElement(href ? 'a' : 'span');
+                if (href) el.href = href; else el.setAttribute('aria-current', 'page');
+                el.textContent = text;
+                trail.append(' ', sep, ' ', el);
+            };
+            add('Shop', h.all ? '' : BASE + '/products/');
+            if (!h.all) add(h.name, '');
+        }
+        document.title = h.name + ' — AngResham';
+    }
+
     function applyFilters(push) {
         const params = currentParams();
         if (sortHidden && sortSel) sortHidden.value = sortSel.value;
@@ -54,6 +81,7 @@
             if (grid) { grid.innerHTML = res.html; grid.classList.remove('loading'); }
             if (countEl) countEl.textContent = res.count;
             if (moreBtn) { moreBtn.dataset.page = '1'; moreBtn.classList.toggle('hide', !res.has_more); }
+            if (res.heading) setHeading(res.heading);
             if (window.AG) { window.AG.refreshBadges(); }
             // re-mark wishlisted hearts + "Added ✓" cart state on the fresh cards
             const ids = (window.AG && window.AG.Wish.all()) || [];

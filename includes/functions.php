@@ -759,23 +759,150 @@ function resolve_category_slug(string $slug): ?string {
     return null;
 }
 
+/** How many sarees customers can see in each live category, slug => count (cached per request). */
+function category_counts(): array {
+    static $n = null;
+    if ($n === null) {
+        try {
+            $n = array_map('intval', db()->query(
+                "SELECT c.slug, COUNT(p.id) FROM categories c LEFT JOIN products p ON p.category_id = c.id AND p.status IN ('active','out_of_stock')
+                  WHERE c.status = 'active' GROUP BY c.id, c.slug ORDER BY c.sort_order, c.id"
+            )->fetchAll(PDO::FETCH_KEY_PAIR));
+        } catch (Throwable $e) { $n = []; }
+    }
+    return $n;
+}
+
+/**
+ * Only the categories that have sarees, so menus and tiles never lead to an empty page. An empty one
+ * comes back by itself with its first saree. A brand-new store (nothing anywhere) keeps them all.
+ */
+function stocked_categories(array $cats): array {
+    $n  = category_counts();
+    $on = array_values(array_filter($cats, fn($c) => ($n[(string)$c['slug']] ?? 0) > 0));
+    return $on ?: $cats;
+}
+
 /**
  * Site path for a collection link such as "Wedding" or "Banarasi" (header, footer, homepage):
- * that category if the store has it, otherwise a search for $words if any saree matches,
+ * that category if it has sarees, else that occasion, else a search for $words if any saree matches,
  * otherwise All Sarees — so these links never open an empty page.
  */
 function shop_path(string $slug, string $words = ''): string {
     static $memo = [];
     $k = $slug . '|' . $words;
     if (isset($memo[$k])) { return $memo[$k]; }
-    if (($real = resolve_category_slug($slug)) !== null) {
+    $real = resolve_category_slug($slug);
+    if ($real !== null && (category_counts()[$real] ?? 0) > 0) {
         return $memo[$k] = category_path($real);
     }
     $words = trim($words !== '' ? $words : str_replace('-', ' ', $slug));
-    if ($words !== '' && search_products($words)) {
+    foreach (product_distinct('occasion') as $o) {
+        if ($words !== '' && mb_strtolower(trim((string)$o)) === mb_strtolower($words)) { return $memo[$k] = 'products/?occasion=' . rawurlencode((string)$o); }
+    }
+    if ($words !== '' && search_product_ids($words)) {
         return $memo[$k] = 'search/?q=' . rawurlencode($words);
     }
     return $memo[$k] = 'products/';
+}
+
+/**
+ * Menu / footer collection links: the wanted [label, slug, words] ones this store really has sarees for,
+ * topped up to $max with its own fullest categories. Returns [label => site path].
+ */
+function shop_links(array $wanted, int $max): array {
+    $out = [];
+    foreach ($wanted as [$label, $slug, $words]) {
+        $path = shop_path($slug, $words);
+        if ($path !== 'products/' && !in_array($path, $out, true) && count($out) < $max) { $out[$label] = $path; }
+    }
+    $n = array_filter(category_counts());
+    arsort($n);
+    foreach ($n as $slug => $_) {
+        if (count($out) >= $max) { break; }
+        $path = category_path((string)$slug);
+        if (!in_array($path, $out, true)) { $out[(string)(active_categories()[$slug] ?? $slug)] = $path; }
+    }
+    return $out;
+}
+
+/** "Under ₹2,000" / "Above ₹10,000" / "₹2,000 – ₹5,000" for a price filter ('' = no price filter). */
+function price_range_label($min, $max): string {
+    $lo = is_numeric($min) ? (float)$min : 0; $hi = is_numeric($max) ? (float)$max : 0;
+    $m  = fn(float $v) => '₹' . number_format($v);
+    if ($lo > 0 && $hi > 0) { return $m($lo) . ' – ' . $m($hi); }
+    return $hi > 0 ? 'Under ' . $m($hi) : ($lo > 0 ? 'Above ' . $m($lo) : '');
+}
+
+/**
+ * What a listing page is called, from its filters, so it carries the name of the link that opened it
+ * ("Wedding" → "Wedding Sarees", "Best Sellers"). Used by the page and by live filtering (filter-products.php).
+ * Returns title, accent, name (both together), sub, all (true = plain "All Sarees"), tiles (filter button values).
+ */
+function listing_heading(array $g, int $total): array {
+    $v = fn(string $k) => trim(is_string($g[$k] ?? null) ? $g[$k] : '');
+    $short = fn(string $s, int $w) => mb_strimwidth((string)preg_replace('/\s+/', ' ', $s), 0, $w, '…');
+    $cat   = $v('category') !== '' ? (string)(active_categories()[$v('category')] ?? '') : '';
+    $price = price_range_label($v('min'), $v('max'));
+    $look  = array_filter(['occasion' => $v('occasion'), 'fabric' => $v('fabric'), 'color' => $v('color'), 'price' => $price], fn($x) => $x !== '');
+
+    $title = 'All'; $accent = 'Sarees'; $all = false;
+    if ($cat !== '')             { $title = $cat; $accent = ''; }
+    elseif (count($look) === 1)  { $title = $short((string)reset($look), 40); $accent = preg_match('/\bsar(ee|i)s?$/i', $title) ? '' : 'Sarees'; }
+    elseif ($look)               { $title = 'Your'; $accent = 'Selection'; }
+    elseif ($v('sort') === 'best')   { $title = 'Best'; $accent = 'Sellers'; }
+    elseif ($v('sort') === 'latest') { $title = 'New'; $accent = 'Arrivals'; }
+    else { $all = true; }
+
+    return [
+        'title' => $title, 'accent' => $accent, 'name' => trim($title . ' ' . $accent), 'all' => $all,
+        'sub'   => $total > 0 ? $total . ' handpicked ' . ($total === 1 ? 'saree' : 'sarees') . ' to explore'
+            : ($look ? 'Nothing matches this choice yet. A few you may love are below.' : 'New pieces are on the loom. Meanwhile, a few you may love are below.'),
+        'tiles' => [
+            'category' => $cat !== '' ? $cat : 'All', 'fabric' => $v('fabric') !== '' ? $short($v('fabric'), 24) : 'All',
+            'color' => $v('color') !== '' ? $short($v('color'), 24) : 'All', 'occasion' => $v('occasion') !== '' ? $short($v('occasion'), 24) : 'All',
+            'price' => $price !== '' ? $price : 'All',
+        ],
+    ];
+}
+
+/** Words typed by the search box animation: the store's own categories, occasions and prices, so each one finds sarees. */
+function search_hint_words(int $max = 7): array {
+    static $words = null;
+    if ($words === null) {
+        $clean = fn($s) => trim((string)preg_replace(['/\s+/', '/\s*\b(sarees?|saris?)$/i'], [' ', ''], trim((string)$s)));
+        $cats  = [];
+        $n     = array_filter(category_counts());
+        arsort($n);                                     // the fullest ones first
+        foreach ($n as $slug => $_) { $cats[] = $clean(active_categories()[$slug] ?? ''); }
+        try {
+            $occ = array_map($clean, db()->query("SELECT occasion FROM products WHERE occasion <> '' AND status IN ('active','out_of_stock') GROUP BY occasion ORDER BY COUNT(*) DESC, occasion LIMIT 8")->fetchAll(PDO::FETCH_COLUMN));
+        } catch (Throwable $e) { $occ = []; }
+        $words = [];
+        for ($i = 0; $i < max(count($cats), count($occ)); $i++) {
+            foreach ([$cats[$i] ?? '', $occ[$i] ?? ''] as $w) {
+                if ($w !== '' && mb_strlen($w) <= 22) { $words[mb_strtolower($w)] = $w; }
+            }
+        }
+        $words = array_slice(array_values($words), 0, $max - 1);
+        try {
+            $low = (float)db()->query("SELECT MIN(selling_price) FROM products WHERE status = 'active'")->fetchColumn();
+            foreach ([2000, 3000, 5000, 10000] as $cap) { if ($low > 0 && $low <= $cap) { $words[] = 'under ₹' . number_format($cap); break; } }
+        } catch (Throwable $e) { /* catalogue not ready */ }
+    }
+    return array_slice($words, 0, $max);
+}
+
+/** "Popular searches" that really find sarees: the usual ones, topped up with the store's own categories. */
+function search_popular_terms(int $max = 8): array {
+    $want = ['Pink Saree', 'Silk Saree', 'Wedding Saree', 'Banarasi Saree', 'Saree under 2000', 'Red Saree', 'Green Saree', 'Party Wear Saree'];
+    foreach (search_hint_words() as $w) { $want[] = str_starts_with($w, 'under ') ? 'Saree ' . str_replace(['₹', ','], '', $w) : $w . ' Saree'; }
+    $out = [];
+    foreach ($want as $t) {
+        if (count($out) >= $max) { break; }
+        if (!isset($out[mb_strtolower($t)]) && search_product_ids($t)) { $out[mb_strtolower($t)] = $t; }
+    }
+    return array_values($out);
 }
 
 function build_products_filter(array $g): array {
@@ -941,11 +1068,57 @@ function search_typo_distance(string $a, string $b): int {
  * synonyms / colour family ("purple" → plum, "lal" → red), a word it begins ("purp" → purple),
  * a corrected spelling ("pnik" → pink, "banrasi" → banarasi), similar shades ("lilac" → other
  * purples), and — for 4+ letters — text inside a longer word ("ilac" → lilac).
- * Order: sarees matching more of the typed words first, then by how strong the match is.
+ * Order: sarees whose own keyword (Admin → Products → "Search keywords") is exactly what was typed are
+ * pinned on top; then those matching more of the typed words, then by how strong the match is.
  */
 function search_products(string $q): array {
+    $ids = search_product_ids($q);
+    return $ids ? products_by_ids($ids) : [];
+}
+
+/** Lower-case words only; vowel signs (Hindi "लाल") stay part of their word. */
+function search_norm($s): string {
+    return trim((string)preg_replace('/[^\p{L}\p{M}\p{N}]+/u', ' ', mb_strtolower((string)$s)));
+}
+
+/** Words that say nothing about which saree is meant. */
+const SEARCH_STOP_WORDS = ['saree', 'sarees', 'sari', 'saris', 'saaree', 'saare', 'sadi', 'sarri', 'for', 'the', 'a', 'an', 'and', 'with', 'in', 'of', 'on',
+    'to', 'or', 'colour', 'color', 'colours', 'colors', 'coloured', 'colored', 'shade', 'shades', 'wala', 'wali', 'wale',
+    'ka', 'ki', 'ke', 'me', 'mein', 'my', 'women', 'woman', 'ladies', 'under', 'below', 'above', 'over', 'from', 'between',
+    'upto', 'within', 'less', 'more', 'than', 'max', 'min', 'rs', 'inr', 'price'];
+
+/** What a keyword and a typed search are compared by: filler words, plurals and word order don't matter ("Bridal Sarees" = "bridal"). */
+function search_keyword_key(string $s): string {
+    $w = array_diff(explode(' ', search_norm($s)), SEARCH_STOP_WORDS, ['']);
+    $w = array_map(fn($x) => strlen($x) > 3 && str_ends_with($x, 's') && !str_ends_with($x, 'ss') ? substr($x, 0, -1) : $x, $w);
+    sort($w);
+    return implode(' ', array_unique($w));
+}
+
+/** Admin's keyword text → a clean list: split on commas / new lines, no doubles, up to 20 of 40 letters, 500 in all. */
+function clean_keywords(string $text): array {
+    $out = []; $len = 0;
+    foreach (preg_split('/[,;\r\n]+/', strip_tags($text)) as $k) {
+        $k = trim(mb_substr(trim((string)preg_replace('/\s+/u', ' ', $k)), 0, 40));
+        if (search_norm($k) === '' || isset($out[mb_strtolower($k)])) { continue; }
+        $len += mb_strlen($k) + 2;
+        if (count($out) >= 20 || $len > 500) { break; }
+        $out[mb_strtolower($k)] = $k;
+    }
+    return array_values($out);
+}
+
+/** The ids search_products() shows, best first (light: no photos or prices are loaded). */
+function search_product_ids(string $q): array {
+    static $memo = [];
+    if (isset($memo[$q])) { return $memo[$q]; }
+    return $memo[$q] = search_product_ids_run($q);
+}
+
+function search_product_ids_run(string $q): array {
     $q = trim($q);
     if ($q === '') { return []; }
+    $typed = $q;
 
     $num = static function (string $n, string $k = ''): float {
         $v = (float)str_replace(',', '', $n);
@@ -971,12 +1144,11 @@ function search_products(string $q): array {
     }
 
     // Words to look for
-    $stop = ['saree', 'sarees', 'sari', 'saris', 'saaree', 'saare', 'sadi', 'sarri', 'for', 'the', 'a', 'an', 'and', 'with', 'in', 'of', 'on',
-             'to', 'or', 'colour', 'color', 'colours', 'colors', 'coloured', 'colored', 'shade', 'shades', 'wala', 'wali', 'wale',
-             'ka', 'ki', 'ke', 'me', 'mein', 'my', 'women', 'woman', 'ladies', 'under', 'below', 'above', 'over', 'from', 'between',
-             'upto', 'within', 'less', 'more', 'than', 'max', 'min', 'rs', 'inr', 'price'];
+    $stop  = SEARCH_STOP_WORDS;
+    $key   = search_keyword_key($q);      // what a saree's own keyword must equal to be pinned (price words already taken out)
+    $typed = search_norm($typed);         // … or the typed text word for word
     $q     = preg_replace('/\boff[\s\-]*white\b/iu', 'offwhite', $q);   // "off white" / "off-white" is one colour
-    $tokens = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($q), -1, PREG_SPLIT_NO_EMPTY);
+    $tokens = preg_split('/[^\p{L}\p{M}\p{N}]+/u', mb_strtolower($q), -1, PREG_SPLIT_NO_EMPTY);
     $words  = array_values(array_unique(array_filter($tokens, fn($w) => !in_array($w, $stop, true) && (mb_strlen($w) > 1 || ctype_digit($w)))));
     $words  = array_slice($words, 0, 8);
     $filler = (bool)array_intersect($tokens, $stop);   // e.g. just "sarees"
@@ -987,28 +1159,25 @@ function search_products(string $q): array {
     if ($priceMin !== null) { $where[] = 'p.selling_price >= ?'; $params[] = $priceMin; }
     $order = ' ORDER BY p.is_featured DESC, p.created_at DESC, p.id DESC';
 
-    if (!$words) {
-        // Only filler / a price was typed ("sarees", "under 3000"): show everything that fits.
-        // A lone letter ("q") or punctuation means nothing yet — no results.
-        if ($priceMax === null && $priceMin === null && !$filler) { return []; }
-        return fetch_products('WHERE ' . implode(' AND ', $where) . $order, $params);
-    }
-
     // The searchable text of every live saree (one light query — the catalogue is small); ranked in PHP.
-    $norm = static fn($s): string => trim((string)preg_replace('/[^\p{L}\p{N}]+/u', ' ', mb_strtolower((string)$s)));
+    $norm = 'search_norm';
+    $hasKw = db_has_column('products', 'keywords');
     // field => weight. "Weak" fields only count the typed word itself or its corrected spelling,
     // never a synonym ("…styled with an ivory blouse" is not a white saree).
-    $weights = ['color' => 6, 'sku' => 6, 'name' => 4, 'category_name' => 3, 'fabric' => 3, 'occasion' => 3,
+    $weights = ['keywords' => 7, 'color' => 6, 'sku' => 6, 'name' => 4, 'category_name' => 3, 'fabric' => 3, 'occasion' => 3,
                 'blouse_color' => 1, 'short_description' => 1, 'description' => 0.5];
     $weak    = ['blouse_color' => true, 'short_description' => true, 'description' => true];
     $stmt = db()->prepare(
-        "SELECT p.id, p.name, p.color, p.fabric, p.occasion, p.sku, p.blouse_color, p.short_description, p.description, c.name AS category_name
+        "SELECT p.id, p.name, p.color, p.fabric, p.occasion, p.sku, p.blouse_color, p.short_description, p.description, " . ($hasKw ? 'p.keywords' : 'NULL AS keywords') . ", c.name AS category_name
            FROM products p LEFT JOIN categories c ON c.id = p.category_id WHERE " . implode(' AND ', $where) . $order
     );
     $stmt->execute($params);
-    $docs = []; $vocab = [];
+    $docs = []; $vocab = []; $pinned = [];
     foreach ($stmt as $r) {
         $doc = [];
+        foreach ($r['keywords'] ? explode(',', (string)$r['keywords']) : [] as $kw) {
+            if (($key !== '' && search_keyword_key($kw) === $key) || ($typed !== '' && search_norm($kw) === $typed)) { $pinned[(int)$r['id']] = true; break; }
+        }
         foreach ($weights as $f => $_) {
             $doc[$f] = ' ' . $norm($r[$f] ?? '') . ' ';   // spaces at both ends: ' ' . word = "starts a word"
             if (!isset($weak[$f]) || $f === 'short_description') {
@@ -1018,6 +1187,12 @@ function search_products(string $q): array {
         $docs[(int)$r['id']] = $doc;
     }
     if (!$docs) { return []; }
+    if (!$words) {
+        // Only filler / a price was typed ("sarees", "under 3000"): show everything that fits, pinned ones first.
+        // A lone letter ("q") or punctuation means nothing yet — no results (unless it is somebody's keyword).
+        $rest = ($priceMax === null && $priceMin === null && !$filler) ? [] : array_diff(array_keys($docs), array_keys($pinned));
+        return array_merge(array_keys($pinned), array_values($rest));
+    }
     $synonyms = search_synonyms();
     foreach (array_keys($synonyms) as $t) { $vocab[$t] = true; }
 
@@ -1059,7 +1234,7 @@ function search_products(string $q): array {
         }
         // 0.65 a corrected spelling ("pnik" → pink, "banrasi" → banarasi, "purpel" → purple)
         $fixed = [];
-        if (strlen($w) >= 4 && !isset($vocab[$w])) {
+        if (strlen($w) >= 4 && !isset($vocab[$w]) && !preg_match('/[^a-z0-9]/', $w)) {   // English letters only: Hindi ones are several bytes each
             $maxD = strlen($w) >= 7 ? 2 : 1;
             foreach (array_keys($vocab) as $t) {
                 $t = (string)$t;
@@ -1099,22 +1274,25 @@ function search_products(string $q): array {
             }
             if ($best > 0) { $hits++; $score += $best; }
         }
-        if ($hits > 0) { $ranked[] = [$hits, $score, $pos, $id]; }
+        $pin = isset($pinned[$id]) ? 1 : 0;
+        if ($hits > 0 || $pin) { $ranked[] = [$pin, $hits, $score, $pos, $id]; }
         $pos++;
     }
-    // More of the typed words first, then the stronger match, then featured / newest (the SQL order).
-    usort($ranked, fn($a, $b) => [$b[0], $b[1], $a[2]] <=> [$a[0], $a[1], $b[2]]);
-    return products_by_ids(array_column($ranked, 3));
+    // Pinned by keyword first, then more of the typed words, the stronger match, featured / newest (the SQL order).
+    usort($ranked, fn($a, $b) => [$b[0], $b[1], $b[2], $a[3]] <=> [$a[0], $a[1], $a[2], $b[3]]);
+    return array_column($ranked, 4);
 }
 
 /** Distinct non-empty values of a product column (for filter dropdowns). */
 function product_distinct(string $column): array {
     $allowed = ['fabric', 'color', 'occasion'];
+    static $seen = [];
     if (!in_array($column, $allowed, true)) { return []; }
+    if (isset($seen[$column])) { return $seen[$column]; }
     $sql = "SELECT DISTINCT $column AS v FROM products
             WHERE $column IS NOT NULL AND $column <> '' AND status IN ('active','out_of_stock')
             ORDER BY $column";
-    return db()->query($sql)->fetchAll(PDO::FETCH_COLUMN);
+    return $seen[$column] = db()->query($sql)->fetchAll(PDO::FETCH_COLUMN);
 }
 
 /**

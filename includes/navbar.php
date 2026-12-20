@@ -23,7 +23,7 @@ $is_maroon      = $header_variant === 'maroon';
 // Mega-menu data (tolerant of an empty catalogue)
 $mm_cats = $mm_fabrics = $mm_occasions = [];
 try {
-    $mm_cats      = db()->query("SELECT name, slug, image_url FROM categories WHERE status='active' AND parent_id IS NULL ORDER BY sort_order, id LIMIT 8")->fetchAll();
+    $mm_cats      = array_slice(stocked_categories(db()->query("SELECT name, slug, image_url FROM categories WHERE status='active' AND parent_id IS NULL ORDER BY sort_order, id")->fetchAll()), 0, 8);
     $mm_fabrics   = array_slice(product_distinct('fabric'), 0, 8);
     $mm_occasions = array_slice(product_distinct('occasion'), 0, 8);
 } catch (Throwable $e) { /* catalogue not ready */ }
@@ -33,6 +33,19 @@ $mm_prices = [
     '₹5,000 – ₹10,000'    => 'products/?min=5000&max=10000',
     'Above ₹10,000'       => 'products/?min=10000',
 ];
+// Leave out a price range no saree falls in, so the menu never opens an empty page
+try {
+    $mm_sell = db()->query("SELECT selling_price FROM products WHERE status IN ('active','out_of_stock')")->fetchAll(PDO::FETCH_COLUMN);
+    $mm_has  = fn(float $lo, float $hi) => (bool)array_filter($mm_sell, fn($x) => (float)$x >= $lo && (float)$x <= $hi);
+    if ($mm_sell) {
+        $mm_prices = array_filter($mm_prices, function ($path) use ($mm_has) {
+            parse_str((string)parse_url($path, PHP_URL_QUERY), $r);
+            return $mm_has((float)($r['min'] ?? 0), (float)($r['max'] ?? PHP_INT_MAX));
+        });
+    }
+} catch (Throwable $e) { /* catalogue not ready */ }
+// Collections the store really has; the gaps are filled with its own fullest categories
+$mm_edits = shop_links([['Wedding Edit', 'wedding-sarees', 'wedding'], ['Banarasi', 'banarasi-sarees', 'banarasi']], 2);
 $freeShip = (int)get_setting('free_shipping_above', 1499);
 
 $ico = [
@@ -79,7 +92,7 @@ $lotus = lx_lotus();
             <?php endif; ?>
             <form class="desk-search" action="<?= url('search/') ?>" method="get" role="search">
                 <?= $ico['search'] ?>
-                <input type="search" name="q" placeholder="Search sarees…" aria-label="Search sarees" autocomplete="off" data-suggest>
+                <input type="search" name="q" placeholder="Search sarees…" aria-label="Search sarees" autocomplete="off" data-suggest data-type-hints>
             </form>
         </div>
 
@@ -125,7 +138,7 @@ $lotus = lx_lotus();
                         <?php if ($mm_fabrics): ?>
                         <div class="mega-col">
                             <p class="mega-h">By Fabric</p>
-                            <?php foreach ($mm_fabrics as $f): ?><a href="<?= url('products/?fabric=' . rawurlencode($f)) ?>"><?= e($f) ?></a><?php endforeach; ?>
+                            <?php foreach ($mm_fabrics as $f): ?><a href="<?= url('products/?fabric=' . rawurlencode($f)) ?>"><?= e(mb_strimwidth($f, 0, 30, '…')) ?></a><?php endforeach; ?>
                         </div>
                         <?php endif; ?>
                         <div class="mega-col">
@@ -133,9 +146,7 @@ $lotus = lx_lotus();
                             <?php if ($mm_occasions): foreach ($mm_occasions as $o): ?>
                                 <a href="<?= url('products/?occasion=' . rawurlencode($o)) ?>"><?= e($o) ?></a>
                             <?php endforeach; else: ?>
-                                <a href="<?= url(shop_path('wedding-sarees', 'wedding')) ?>">Wedding</a>
-                                <a href="<?= url(shop_path('party-wear', 'party')) ?>">Party &amp; Festive</a>
-                                <a href="<?= url(shop_path('daily-wear', 'daily')) ?>">Everyday Grace</a>
+                                <?php foreach (shop_links([['Wedding', 'wedding-sarees', 'wedding'], ['Party & Festive', 'party-wear', 'party'], ['Everyday Grace', 'daily-wear', 'daily']], 3) as $mm_l => $mm_p): ?><a href="<?= url($mm_p) ?>"><?= e($mm_l) ?></a><?php endforeach; ?>
                             <?php endif; ?>
                         </div>
                         <div class="mega-col">
@@ -153,8 +164,8 @@ $lotus = lx_lotus();
                 </div>
             </div>
             <a href="<?= url('products/?sort=latest') ?>">New Arrivals</a>
-            <a href="<?= url(shop_path('wedding-sarees', 'wedding')) ?>">Wedding Edit</a>
-            <a href="<?= url(shop_path('banarasi-sarees', 'banarasi')) ?>">Banarasi</a>
+            <?php foreach ($mm_edits as $mm_l => $mm_p): ?><a href="<?= url($mm_p) ?>"><?= e($mm_l) ?></a>
+            <?php endforeach; ?>
             <a href="<?= url('products/?sort=best') ?>">Best Sellers</a>
             <a href="<?= url('legal/about.php') ?>">Our Story</a>
         </div>
@@ -166,7 +177,7 @@ $lotus = lx_lotus();
     <div class="container">
         <form class="search-field" action="<?= url('search/') ?>" method="get" role="search" data-suggest-form>
             <?= $ico['search'] ?>
-            <input type="search" name="q" placeholder="Search silk, Banarasi, wedding, under 3000…" aria-label="Search for sarees" autocomplete="off" data-suggest>
+            <input type="search" name="q" placeholder="Search silk, Banarasi, wedding, under 3000…" aria-label="Search for sarees" autocomplete="off" data-suggest data-type-hints>
         </form>
     </div>
 </div>

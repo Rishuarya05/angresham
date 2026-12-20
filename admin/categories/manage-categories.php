@@ -92,6 +92,7 @@ $admin_breadcrumb = [['Dashboard', url('admin/dashboard.php')], ['Products', url
 $admin_help = [
     ['image', 'Choose a photo, then <b>drag and zoom it inside the circle</b>. "Shop by Category" shows exactly what you framed. A saved photo can be re-framed with <b>Adjust this photo</b>.'],
     ['settings', '<b>Sort order</b> decides the order on the homepage and in the Shop menu (lower first).'],
+    ['categories', 'A category with no live sarees stays out of the menu and homepage, so nobody opens an empty page. It appears by itself with its <b>first saree</b>.'],
     ['eye', 'Hidden categories disappear from the store; their sarees stay in the catalogue.'],
 ];
 require_once ROOT_PATH . '/includes/admin-header.php';
@@ -108,6 +109,7 @@ require_once ROOT_PATH . '/includes/admin-header.php';
                         <b><?= e($c['name']) ?></b>
                         <small><?= (int)$c['live_count'] ?> live · <?= (int)$c['product_count'] ?> total · sort <?= (int)$c['sort_order'] ?></small>
                         <span class="badge <?= $on ? 'ok' : 'muted' ?>"><?= $on ? 'On store' : 'Hidden' ?></span>
+                        <?php if ($on && (int)$c['live_count'] === 0): ?><span class="badge warn no-dot" title="Menus and the homepage show it again with its first live saree, so customers never open an empty page">Empty: not in menus yet</span><?php endif; ?>
                         <?php if (!$c['image_url']): ?><span class="badge warn no-dot">No photo</span><?php endif; ?>
                     </div>
                     <div class="row-actions">

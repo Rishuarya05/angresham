@@ -35,6 +35,23 @@ $opt = fn($a, $b) => (string)$a === (string)$b ? ' selected' : '';
                 </div>
             </section>
 
+            <?php if (db_has_column('products', 'keywords')): $known = product_known_keywords(); ?>
+            <section class="panel">
+                <div class="panel-head"><h3><?= aico('search') ?> Search keywords</h3><span class="ph-count">Only for search. Customers don't see them on the page</span></div>
+                <div class="form-field"><label for="pfKeywords">Keywords for this saree</label>
+                    <div class="tag-field" data-tags data-max="20">
+                        <input id="pfKeywords" name="keywords" maxlength="500" value="<?= e($v['keywords']) ?>" placeholder="e.g. karwa chauth, bridal, trending" autocomplete="off">
+                    </div>
+                    <small class="hint">Type a word and press <b>Enter</b> or a comma. When a customer searches for exactly that keyword, this saree is shown <b>first</b>. If several sarees share a keyword, they all come on top.</small>
+                    <?php if ($known): ?>
+                        <div class="tag-known" data-tags-known><span>Used before:</span>
+                            <?php foreach ($known as $k): ?><button type="button" data-tag="<?= e($k) ?>"><?= e($k) ?></button><?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </section>
+            <?php endif; ?>
+
             <section class="panel">
                 <div class="panel-head"><h3><?= aico('sparkle') ?> Weave &amp; look</h3><span class="ph-count">Powers the shop filters and the "At a glance" card</span></div>
                 <div class="form-grid">

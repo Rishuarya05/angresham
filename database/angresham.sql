@@ -98,6 +98,7 @@ CREATE TABLE products (
     blouse_piece_available TINYINT(1) DEFAULT 1,
     occasion VARCHAR(100) NULL,
     care_instructions VARCHAR(255) NULL,
+    keywords VARCHAR(500) NULL,
     mrp DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     selling_price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     hsn_code VARCHAR(8) NULL,

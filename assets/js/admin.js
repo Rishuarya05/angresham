@@ -814,7 +814,50 @@
         });
     }
 
-    document.addEventListener('DOMContentLoaded', () => { initImageUploader(); initSingleCompress(); initFramer(); initTableCards(); });
+    /* ---------- Keyword chips ([data-tags] around one comma-separated input; without JS it stays a plain text box) ---------- */
+    function initTags() {
+        document.querySelectorAll('[data-tags]').forEach(box => {
+            const real = box.querySelector('input'), max = +box.dataset.max || 20;
+            const known = box.parentNode.querySelector('[data-tags-known]');
+            const type = document.createElement('input');
+            type.type = 'text'; type.maxLength = 200; type.autocomplete = 'off'; type.placeholder = real.placeholder;
+            type.id = real.id; real.removeAttribute('id'); real.type = 'hidden';
+            box.appendChild(type);
+            let tags = [];
+            const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+            const draw = () => {
+                box.querySelectorAll('.tag').forEach(t => t.remove());
+                tags.forEach((t, i) => {
+                    const el = document.createElement('span'); el.className = 'tag'; el.textContent = t;
+                    const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Remove ' + t);
+                    x.addEventListener('click', () => { tags.splice(i, 1); draw(); type.focus(); });
+                    el.appendChild(x); box.insertBefore(el, type);
+                });
+                real.value = tags.join(', ');
+                type.placeholder = tags.length ? (tags.length >= max ? '' : 'Add another…') : real.placeholder;
+                type.disabled = tags.length >= max;
+                if (known) known.querySelectorAll('[data-tag]').forEach(b => { b.hidden = tags.some(t => same(t, b.dataset.tag)); });
+            };
+            const add = text => {
+                text.split(/[,;\n]+/).map(t => t.replace(/\s+/g, ' ').trim().slice(0, 40)).forEach(t => {
+                    if (t && tags.length < max && !tags.some(x => same(x, t)) && tags.concat(t).join(', ').length <= 498) tags.push(t);
+                });
+                type.value = ''; draw();
+            };
+            type.addEventListener('keydown', e => {
+                if (e.isComposing) return;
+                if (e.key === 'Enter') { e.preventDefault(); add(type.value); }                     // never submits the form by accident
+                else if (e.key === 'Backspace' && !type.value && tags.length) { tags.pop(); draw(); }
+            });
+            type.addEventListener('input', () => { if (/[,;\n]/.test(type.value)) add(type.value); });
+            type.addEventListener('blur', () => { if (type.value.trim()) add(type.value); });
+            box.addEventListener('click', e => { if (e.target === box) type.focus(); });
+            if (known) known.addEventListener('click', e => { const b = e.target.closest('[data-tag]'); if (b) add(b.dataset.tag); });
+            add(real.value);
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => { initTags(); initImageUploader(); initSingleCompress(); initFramer(); initTableCards(); });
 
     window.AGAdmin = { toast, post, openModal, closeModal, confirm: askConfirm, openSearch: openPal };
 })();

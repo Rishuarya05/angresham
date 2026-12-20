@@ -267,6 +267,75 @@
     }
 
     /* =====================================================
+       Search box: words that type themselves ("Search for Tussar Silk|")
+       Words come from the store itself (window.AG_HINTS), so every one finds sarees. It is a picture on top of
+       the empty field, never text inside it; runs only while the box is on screen and nothing is typed.
+       Reduced motion = the ordinary placeholder.
+       ===================================================== */
+    (function () {
+        var words = window.AG_HINTS || [];
+        if (!words.length || !('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        document.querySelectorAll('input[data-type-hints]').forEach(function (input) {
+            var form = input.closest('form');
+            if (!form) return;
+            if (getComputedStyle(form).position === 'static') form.style.position = 'relative';
+            var el = document.createElement('span');
+            el.className = 'th';
+            el.setAttribute('aria-hidden', 'true');
+            el.innerHTML = '<span>Search for</span><b></b><i></i>';
+            input.insertAdjacentElement('afterend', el);
+            var out = el.querySelector('b'), w = 0, n = 0, back = false, timer = null, seen = false;
+
+            function place() {                         // exactly over the field's own text
+                var cs = getComputedStyle(input), pad = parseFloat(cs.paddingLeft) || 0;
+                el.style.left = (input.offsetLeft + pad) + 'px';
+                el.style.top = input.offsetTop + 'px';
+                el.style.height = input.offsetHeight + 'px';
+                el.style.width = Math.max(0, input.offsetWidth - pad) + 'px';
+                el.style.fontSize = cs.fontSize;
+            }
+            function step() {
+                timer = null;
+                if (!seen || document.hidden || input.value) return;
+                var word = words[w % words.length], wait;
+                if (!back) {
+                    n++;
+                    wait = n >= word.length ? 1900 : 62 + Math.random() * 55;
+                    if (n >= word.length) back = true;
+                    el.classList.toggle('is-typing', !back);
+                } else {
+                    n--;
+                    wait = n <= 0 ? 380 : 32;
+                    el.classList.toggle('is-typing', n > 0);
+                    if (n <= 0) { back = false; w++; }
+                }
+                out.textContent = word.slice(0, Math.max(0, n));
+                timer = setTimeout(step, wait);
+            }
+            function sync() {
+                var on = !input.value;
+                el.hidden = !on;
+                input.classList.toggle('th-on', on);
+                if (on && seen && !document.hidden) { if (!timer) timer = setTimeout(step, 250); }
+                else { clearTimeout(timer); timer = null; }
+            }
+            new IntersectionObserver(function (en) {
+                seen = en[en.length - 1].isIntersecting;
+                if (seen) place();
+                sync();
+            }).observe(input);
+            input.addEventListener('input', sync);
+            input.addEventListener('focus', sync);
+            input.addEventListener('blur', sync);
+            document.addEventListener('visibilitychange', sync);
+            window.addEventListener('pageshow', sync);
+            // other scripts empty or fill the field without an event (a popular-search chip, the ×)
+            document.addEventListener('click', function () { setTimeout(sync, 0); });
+            if ('ResizeObserver' in window) new ResizeObserver(place).observe(input);
+        });
+    })();
+
+    /* =====================================================
        Search suggestions (header search bar)
        ===================================================== */
     document.querySelectorAll('input[data-suggest]').forEach(function (input) {

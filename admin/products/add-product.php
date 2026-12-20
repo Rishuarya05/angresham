@@ -34,6 +34,7 @@ $admin_help = [
     ['image', 'Drop photos into <b>Photos</b>; click <b>Make main</b> to pick the cover photo.'],
     ['rupee', 'Put an MRP above the selling price to show a discount on the store.'],
     ['eye', 'Choose <b>Draft</b> to keep it hidden until you\'re ready.'],
+    ['search', 'Add <b>Search keywords</b>: whoever searches for one sees this saree first.'],
     ['check', 'Stock 0 shows "Sold out" with a Notify-me button.'],
 ];
 require_once ROOT_PATH . '/includes/admin-header.php';

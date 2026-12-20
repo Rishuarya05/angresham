@@ -482,7 +482,7 @@ body:not(:has(.wa-float)) .to-top { bottom: calc(var(--bottomnav-h) + 16px + env
 /* =====================================================
    SUBPAGES — finer details everywhere
    ===================================================== */
-.panel, .empty-ornate, .track-card, .rv-summary, .rv-item, .delivery-check, .pd-descbox, .legal-body, .auth-card, .cart-item, .order-card {
+.panel, .empty-ornate, .track-card, .rv-item, .delivery-check, .pd-descbox, .legal-body, .auth-card, .cart-item, .order-card {
     border-color: var(--cx-line);
 }
 .panel { border-radius: 22px; box-shadow: var(--cx-soft); }

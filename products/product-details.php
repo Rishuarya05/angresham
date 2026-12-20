@@ -347,105 +347,130 @@ $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
 
         <!-- ============ Ratings & reviews ============ -->
         <section class="pd-section pd-reviews" id="reviews">
-            <div class="section-head-row"><div><span class="lx-eyebrow">From our customers</span><h2>Ratings &amp; Reviews</h2></div></div>
-            <?php if ($reviewFlash): ?><p class="review-flash <?= e($reviewFlash[0]) ?>"><?= e($reviewFlash[1]) ?></p><?php endif; ?>
-            <div class="rv-layout<?= $reviews ? '' : ' rv-solo' ?>">
-                <div class="rv-summary">
-                    <div class="rv-score-block">
-                        <?php if ($rating['count'] > 0): ?>
-                            <div class="rv-score"><?= number_format($rating['stars'], 1) ?><small>/5</small></div>
-                            <?= stars_html($rating['stars'], 'stars') ?>
-                            <p class="rv-count">Based on <?= $rating['count'] ?> review<?= $rating['count'] === 1 ? '' : 's' ?></p>
-                            <div class="rv-bars">
-                                <?php foreach ($breakdown as $star => $n): $w = $rating['count'] ? round($n / $rating['count'] * 100) : 0; ?>
-                                    <div class="rv-bar"><span><?= $star ?>★</span><i><b style="width:<?= $w ?>%"></b></i><em><?= $n ?></em></div>
+            <div class="section-head-row"><div><span class="lx-eyebrow">From our customers</span><h2>Ratings &amp; <em>Reviews</em></h2></div></div>
+            <?php if ($reviewFlash): ?><p class="review-flash <?= e($reviewFlash[0]) ?>" role="status"><?= e($reviewFlash[1]) ?></p><?php endif; ?>
+            <?php
+            $rvStar = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>';
+            $rvNext = rawurlencode($productPath . '#write-review');   // after signing in, the form opens by itself
+            ?>
+
+            <!-- The rating at a glance + the way in to writing one -->
+            <div class="rv-board<?= $reviews ? '' : ' is-new' ?>">
+                <?= lx_mandala('rv-mandala') ?>
+                <?php if ($rating['count'] > 0): ?>
+                    <div class="rv-score">
+                        <b><?= number_format($rating['stars'], 1) ?></b>
+                        <span><?= stars_html($rating['stars'], 'stars') ?><small><?= $rating['count'] ?> review<?= $rating['count'] === 1 ? '' : 's' ?></small></span>
+                    </div>
+                    <div class="rv-bars">
+                        <?php foreach ($breakdown as $star => $n): $w = $rating['count'] ? round($n / $rating['count'] * 100) : 0; ?>
+                            <div class="rv-bar"><span><?= $star ?> <?= $rvStar ?></span><i><b style="width:<?= $w ?>%"></b></i><em><?= $n ?></em></div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php else: ?>
+                    <div class="rv-first">
+                        <?= lx_lotus('rv-lotus') ?>
+                        <?php if ($myReview): ?>
+                        <div><h3>Thank you for your <em>review</em></h3>
+                        <p>You can change your words, stars or photos at any time.</p></div>
+                        <?php else: ?>
+                        <div><h3>Be the first to <em>review</em></h3>
+                        <p>How does the fabric feel? Is the colour true to the photos? Your words help someone else choose.</p></div>
+                        <?php endif; ?>
+                    </div>
+                <?php endif; ?>
+                <div class="rv-cta" id="write-review">
+                    <?php if (!$me): ?>
+                        <?php if ($rating['count'] > 0): ?><p>Have this saree? Tell us about it.</p><?php endif; ?>
+                        <a class="btn btn-gold" href="<?= url('profile/login.php?next=' . $rvNext) ?>">Log in to review</a>
+                        <small>New here? <a href="<?= url('profile/register.php?next=' . $rvNext) ?>">Create an account</a></small>
+                    <?php elseif (!$canReview): ?>
+                        <p>Customers can review this saree once it is on the store.</p>
+                    <?php else: ?>
+                        <?php if ($myReview): ?>
+                            <p class="rv-mine">Your review is <b><?= e($myReview['status'] === 'approved' ? 'published' : ($myReview['status'] === 'rejected' ? 'not published' : 'awaiting approval')) ?></b></p>
+                        <?php elseif ($rating['count'] > 0): ?><p>Have this saree? Tell us about it.</p><?php endif; ?>
+                        <button type="button" class="btn btn-gold" data-rv-open aria-controls="rvForm" aria-expanded="false"><?= $myReview ? 'Edit your review' : 'Write a review' ?></button>
+                    <?php endif; ?>
+                </div>
+            </div>
+
+            <?php if ($me && $canReview):
+                $rvWords = [1 => 'Not for me', 2 => 'Could be better', 3 => 'It’s okay', 4 => 'Really nice', 5 => 'Loved it'];
+                $cur     = (int)($myReview['rating'] ?? 0); ?>
+            <noscript><style>.rv-sheet[hidden]{display:grid!important}</style></noscript>
+            <div class="rv-sheet" id="rvForm"<?= ($reviewFlash[0] ?? '') === 'bad' ? '' : ' hidden' ?>>
+                <figure class="rv-saree">
+                    <span class="rv-arch"><img src="<?= e($mainImg) ?>" alt="" loading="lazy"></span>
+                    <figcaption><small>You are reviewing</small><?= e($product['name']) ?></figcaption>
+                </figure>
+                <button type="button" class="rv-close" data-rv-close aria-label="Close the review form"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+                <form method="post" action="<?= url('products/submit-review.php') ?>" class="rv-form" enctype="multipart/form-data">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="product_id" value="<?= $id ?>">
+                    <div class="rv-rate">
+                        <h3 id="rvRateLabel">How did it <em>feel?</em></h3>
+                        <div class="rv-stars-input" role="radiogroup" aria-labelledby="rvRateLabel">
+                            <?php for ($s = 5; $s >= 1; $s--): $nStars = $s . ' star' . ($s > 1 ? 's' : ''); ?>
+                                <input type="radio" id="rvs<?= $s ?>" name="rating" value="<?= $s ?>" data-word="<?= e($rvWords[$s]) ?>" aria-label="<?= $nStars ?>" <?= $cur === $s ? 'checked' : '' ?> required>
+                                <label for="rvs<?= $s ?>" title="<?= $nStars ?>"><?= $rvStar ?></label>
+                            <?php endfor; ?>
+                        </div>
+                        <span class="rv-rate-word" data-rv-word aria-live="polite"><?= e($rvWords[$cur] ?? 'Tap a star') ?></span>
+                    </div>
+                    <label class="rv-field"><span>Your words</span>
+                        <textarea name="body" rows="4" minlength="10" maxlength="3000" required placeholder="The fabric, the colour, the way it falls…"><?= e($myReview['body'] ?? '') ?></textarea></label>
+                    <label class="rv-field"><span>Headline <small>optional</small></span>
+                        <input name="title" maxlength="150" placeholder="Even prettier in person" value="<?= e($myReview['title'] ?? '') ?>"></label>
+                    <?php if (review_photos_ready()): ?>
+                    <div class="rv-photo-field" data-rv-photos data-max="<?= REVIEW_PHOTO_MAX ?>" data-have="<?= count($myPhotos) ?>">
+                        <span class="rv-photo-label">Your photos <small>optional, up to <?= REVIEW_PHOTO_MAX ?></small></span>
+                        <div class="rv-photo-grid">
+                            <?php foreach ($myPhotos as $ph): ?>
+                                <label class="rv-photo-old" title="Tick to remove this photo">
+                                    <img src="<?= e(url($ph['path'])) ?>" alt="Your photo" loading="lazy">
+                                    <input type="checkbox" name="remove_photos[]" value="<?= (int)$ph['id'] ?>"><span>Remove</span>
+                                </label>
+                            <?php endforeach; ?>
+                            <label class="rv-photo-add"<?= count($myPhotos) >= REVIEW_PHOTO_MAX ? ' hidden' : '' ?>>
+                                <input class="sr-only" type="file" name="photos[]" accept="image/jpeg,image/png,image/webp,image/*" multiple>
+                                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2.5"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/></svg>
+                                <span>Add photo</span>
+                            </label>
+                        </div>
+                        <small class="rv-photo-note" aria-live="polite"></small>
+                    </div>
+                    <?php endif; ?>
+                    <div class="rv-send">
+                        <button class="btn btn-primary btn-lux" type="submit"><?= $myReview ? 'Update review' : 'Share my review' ?></button>
+                        <small>It appears once our team has read it.</small>
+                    </div>
+                </form>
+            </div>
+            <?php endif; ?>
+
+            <?php if ($reviews): ?>
+            <div class="rv-list<?= count($reviews) === 1 ? ' rv-list--one' : '' ?>">
+                <?php foreach ($reviews as $r): ?>
+                    <article class="rv-item">
+                        <header class="rv-by">
+                            <span class="rv-initial" aria-hidden="true"><?= e(mb_substr($r['display_name'], 0, 1)) ?></span>
+                            <span><b><?= e($r['display_name']) ?></b><small><?= e(date('d M Y', strtotime($r['created_at']))) ?><?php if (!empty($r['order_id'])): ?> · <span class="rv-verified">✓ Verified buyer</span><?php endif; ?></small></span>
+                            <?= stars_html((float)$r['rating'], 'stars stars-sm') ?>
+                        </header>
+                        <?php if (!empty($r['title'])): ?><h3 class="rv-title"><?= e($r['title']) ?></h3><?php endif; ?>
+                        <p><?= nl2br(e($r['body'])) ?></p>
+                        <?php if (!empty($rvPhotos[(int)$r['id']])): ?>
+                            <div class="rv-photos" data-rv-gallery>
+                                <?php foreach ($rvPhotos[(int)$r['id']] as $ph): ?>
+                                    <a href="<?= e(url($ph['path'])) ?>" class="rv-photo" target="_blank" rel="noopener"><img src="<?= e(url($ph['path'])) ?>" alt="Photo from <?= e($r['display_name']) ?>'s review" loading="lazy"></a>
                                 <?php endforeach; ?>
                             </div>
-                        <?php else: ?>
-                            <div class="rv-empty">
-                                <?= stars_html(0, 'stars') ?>
-                                <h3 class="rv-h">Be the first to review</h3>
-                                <p>No reviews yet. Tell others how the fabric feels, how true the colour is and how it drapes.</p>
-                            </div>
                         <?php endif; ?>
-                    </div>
-                    <div class="rv-write">
-                        <?php if (!$me): $rvNext = rawurlencode($productPath . '#reviews'); ?>
-                            <p>Have something to say about this saree? <a href="<?= url('profile/login.php?next=' . $rvNext) ?>">Log in</a> or <a href="<?= url('profile/register.php?next=' . $rvNext) ?>">create an account</a> to write a review.</p>
-                        <?php elseif (!$canReview): ?>
-                            <p>Customers can review this saree once it is on the store.</p>
-                        <?php else: ?>
-                            <?php if ($myReview): ?>
-                                <p class="rv-mine">Your review is <b><?= e($myReview['status'] === 'approved' ? 'published' : ($myReview['status'] === 'rejected' ? 'not published' : 'awaiting approval')) ?></b>. You can edit it below.</p>
-                            <?php endif; ?>
-                            <form method="post" action="<?= url('products/submit-review.php') ?>" class="rv-form" enctype="multipart/form-data">
-                                <?= csrf_field() ?>
-                                <input type="hidden" name="product_id" value="<?= $id ?>">
-                                <h3 class="rv-h"><?= $myReview ? 'Your review' : 'Write a review' ?></h3>
-                                <div class="rv-rate">
-                                    <span class="rv-rate-label">Your rating</span>
-                                    <div class="rv-stars-input" role="radiogroup" aria-label="Your rating">
-                                        <?php $rvWords = [1 => 'Not for me', 2 => 'Could be better', 3 => 'It’s okay', 4 => 'Really nice', 5 => 'Loved it'];
-                                        $cur = (int)($myReview['rating'] ?? 0); for ($s = 5; $s >= 1; $s--): $nStars = $s . ' star' . ($s > 1 ? 's' : ''); ?>
-                                            <input type="radio" id="rvs<?= $s ?>" name="rating" value="<?= $s ?>" data-word="<?= e($rvWords[$s]) ?>" aria-label="<?= $nStars ?>" <?= $cur === $s ? 'checked' : '' ?> required>
-                                            <label for="rvs<?= $s ?>" title="<?= $nStars ?>">★</label>
-                                        <?php endfor; ?>
-                                    </div>
-                                    <span class="rv-rate-word" data-rv-word aria-live="polite"><?= e($rvWords[$cur] ?? 'Tap a star') ?></span>
-                                </div>
-                                <input class="form-input" name="title" maxlength="150" placeholder="Headline (optional)" value="<?= e($myReview['title'] ?? '') ?>">
-                                <textarea class="form-textarea" name="body" minlength="10" maxlength="3000" required placeholder="How did the saree look, feel and drape?"><?= e($myReview['body'] ?? '') ?></textarea>
-                                <?php if (review_photos_ready()): ?>
-                                <div class="rv-photo-field" data-rv-photos data-max="<?= REVIEW_PHOTO_MAX ?>" data-have="<?= count($myPhotos) ?>">
-                                    <span class="rv-photo-label">Add photos <small>(optional, up to <?= REVIEW_PHOTO_MAX ?>)</small></span>
-                                    <div class="rv-photo-grid">
-                                        <?php foreach ($myPhotos as $ph): ?>
-                                            <label class="rv-photo-old" title="Tick to remove this photo">
-                                                <img src="<?= e(url($ph['path'])) ?>" alt="Your photo" loading="lazy">
-                                                <input type="checkbox" name="remove_photos[]" value="<?= (int)$ph['id'] ?>"><span>Remove</span>
-                                            </label>
-                                        <?php endforeach; ?>
-                                        <label class="rv-photo-add"<?= count($myPhotos) >= REVIEW_PHOTO_MAX ? ' hidden' : '' ?>>
-                                            <input class="sr-only" type="file" name="photos[]" accept="image/jpeg,image/png,image/webp,image/*" multiple>
-                                            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2.5"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/></svg>
-                                            <span>Add photo</span>
-                                        </label>
-                                    </div>
-                                    <small class="rv-photo-note" aria-live="polite"></small>
-                                </div>
-                                <?php endif; ?>
-                                <button class="btn btn-primary btn-block" type="submit"><?= $myReview ? 'Update review' : 'Submit review' ?></button>
-                                <small class="rv-note">Reviews appear once our team has checked them.</small>
-                            </form>
-                        <?php endif; ?>
-                    </div>
-                </div>
-                <?php if ($reviews): ?>
-                <div class="rv-list">
-                    <?php foreach ($reviews as $r): ?>
-                        <article class="rv-item">
-                            <div class="rv-head">
-                                <?= stars_html((float)$r['rating'], 'stars stars-sm') ?>
-                                <?php if (!empty($r['title'])): ?><b><?= e($r['title']) ?></b><?php endif; ?>
-                            </div>
-                            <p><?= nl2br(e($r['body'])) ?></p>
-                            <?php if (!empty($rvPhotos[(int)$r['id']])): ?>
-                                <div class="rv-photos" data-rv-gallery>
-                                    <?php foreach ($rvPhotos[(int)$r['id']] as $ph): ?>
-                                        <a href="<?= e(url($ph['path'])) ?>" class="rv-photo" target="_blank" rel="noopener"><img src="<?= e(url($ph['path'])) ?>" alt="Photo from <?= e($r['display_name']) ?>'s review" loading="lazy"></a>
-                                    <?php endforeach; ?>
-                                </div>
-                            <?php endif; ?>
-                            <div class="rv-meta">
-                                <span><?= e($r['display_name']) ?></span>
-                                <?php if (!empty($r['order_id'])): ?><span class="rv-verified">✓ Verified buyer</span><?php endif; ?>
-                                <span><?= e(date('d M Y', strtotime($r['created_at']))) ?></span>
-                            </div>
-                        </article>
-                    <?php endforeach; ?>
-                </div>
-                <?php endif; ?>
+                    </article>
+                <?php endforeach; ?>
             </div>
+            <?php endif; ?>
         </section>
 
         <!-- ============ You may also like ============ -->

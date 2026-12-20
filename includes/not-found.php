@@ -29,7 +29,7 @@ require ROOT_PATH . '/includes/header.php';
             <a class="btn btn-outline" href="<?= url('') ?>">Back to Home</a>
         </div>
         <form class="nf-search" action="<?= url('search/') ?>" method="get" role="search">
-            <input type="search" name="q" placeholder="Search for silk, Banarasi, wedding…" aria-label="Search sarees">
+            <input type="search" name="q" placeholder="Search for silk, Banarasi, wedding…" aria-label="Search sarees" data-type-hints>
             <button class="btn btn-primary btn-sm" type="submit">Search</button>
         </form>
     </div>

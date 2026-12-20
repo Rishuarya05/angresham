@@ -15,7 +15,7 @@ $urls = [
     ['legal/terms-conditions.php', null, '0.2'],
     ['legal/cookie-policy.php', null, '0.2'],
 ];
-foreach (db()->query("SELECT slug, updated_at FROM categories WHERE status = 'active' ORDER BY sort_order, id") as $c) {
+foreach (stocked_categories(db()->query("SELECT slug, updated_at FROM categories WHERE status = 'active' ORDER BY sort_order, id")->fetchAll()) as $c) {
     $urls[] = [category_path($c['slug']), $c['updated_at'], '0.8'];
 }
 foreach (db()->query("SELECT id, slug, updated_at FROM products WHERE status IN ('active','out_of_stock') ORDER BY id DESC LIMIT 5000") as $p) {

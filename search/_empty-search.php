@@ -16,3 +16,4 @@ if (!defined('ROOT_PATH')) { require_once __DIR__ . '/../config/config.php'; }
     <p>No sarees found for your search.</p>
     <button type="button" class="btn btn-primary" data-search-focus>Try Different Keywords</button>
 </div>
+<?php include ROOT_PATH . '/includes/keep-browsing.php'; ?>
