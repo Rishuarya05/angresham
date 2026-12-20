@@ -82,7 +82,7 @@ $page_jsonld = [
 // drop empty fields so Google doesn't see nulls
 $page_jsonld['@graph'][0] = array_filter($page_jsonld['@graph'][0], fn($v) => $v !== null && $v !== []);
 // The first hero photo is the biggest thing on screen: ask for it early (it's a CSS background, found late otherwise)
-$ag_hero0 = trim((string)($heroBanners[0]['image_url'] ?? ''));
+$ag_hero0 = photo_or_none($heroBanners[0]['image_url'] ?? '');
 $page_preload_image = ($ag_hero0 !== '' && strpos($ag_hero0, 'placeholder.php') === false) ? image_url($ag_hero0) : '';
 $page_css      = [asset('css/home.css')];
 $body_class    = 'page-home';
@@ -118,7 +118,7 @@ require_once __DIR__ . '/../includes/header.php';
     <?= lx_mandala('hero-mandala') ?>
     <div class="hero-track">
         <?php foreach ($heroBanners as $i => $b):
-            $hasImg = trim((string)($b['image_url'] ?? '')) !== '' && strpos((string)$b['image_url'], 'placeholder.php') === false;
+            $hasImg = photo_or_none($b['image_url'] ?? '') !== '' && strpos((string)$b['image_url'], 'placeholder.php') === false;
             $himg = $hasImg ? image_url($b['image_url'], 'AngResham Saree', $i + 1) : '';
             $hlink = link_href($b['redirect_url'] ?? '');
         ?>
@@ -174,7 +174,7 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="cat-rounds">
             <?php $tones = ['maroon', 'gold', 'plum', 'rose', 'sage', 'ivory'];
             foreach ($cats as $k => $c):
-                $cimg  = trim((string)($c['image_url'] ?? ''));
+                $cimg  = photo_or_none($c['image_url'] ?? '');
                 $count = (int)$c['product_count']; ?>
                 <a class="cat-round reveal" href="<?= url(category_path((string)$c['slug'])) ?>">
                     <span class="cr-ring">
@@ -238,7 +238,7 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
         <div class="occ-grid occ-n<?= count($occasions) ?>">
             <?php foreach ($occasions as $k => [$title, $caption, $slug, $tone]):
-                $cimg = trim((string)($catBySlug[$slug]['image_url'] ?? '')); ?>
+                $cimg = photo_or_none($catBySlug[$slug]['image_url'] ?? ''); ?>
                 <a class="occ-tile occ--<?= e($tone) ?><?= $cimg !== '' ? ' has-photo' : '' ?>" href="<?= url(category_path((string)$slug)) ?>" data-curtain data-tilt>
                     <?php if ($cimg !== ''): ?>
                         <span class="occ-photo" style="background-image:url('<?= e(image_url($cimg, $title, $k + 20)) ?>')"></span>
@@ -275,7 +275,7 @@ require_once __DIR__ . '/../includes/header.php';
         $offerEyebrow = trim((string)($offer['title'] ?? '')) ?: ($offerCoupon ? 'Limited Time Offer' : 'Complimentary Shipping');
         $offerHead    = trim((string)($offer['subtitle'] ?? '')) ?: ($offerCoupon ? $ocHead : 'Free delivery above ' . money($freeShipAbove));
         $offerSub     = $offerCoupon ? $ocSub : (cod_enabled() ? 'Across India · Cash on Delivery available' : 'Across India · tracked to your door');
-        $offerImg     = !empty($offer['image_url']) && strpos((string)$offer['image_url'], 'placeholder.php') === false;
+        $offerImg     = photo_or_none($offer['image_url'] ?? '') !== '' && strpos((string)$offer['image_url'], 'placeholder.php') === false;
         ?>
         <a class="offer2 reveal" href="<?= e(link_href($offer['redirect_url'] ?? '')) ?>">
             <?php if ($offerImg): ?>

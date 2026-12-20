@@ -9,7 +9,7 @@ if (!$p) { json_out(['success' => false, 'message' => 'This saree is no longer a
 
 $imgs = db()->prepare("SELECT image_url FROM product_images WHERE product_id = ? AND status = 'active' ORDER BY is_primary DESC, sort_order, id LIMIT 6");
 $imgs->execute([$id]);
-$images = array_map(fn($u) => image_url($u, $p['name'], $id), $imgs->fetchAll(PDO::FETCH_COLUMN)) ?: [image_url('', $p['name'], $id)];
+$images = array_map(fn($u) => image_url($u, $p['name'], $id), array_values(array_filter($imgs->fetchAll(PDO::FETCH_COLUMN), 'photo_available'))) ?: [image_url('', $p['name'], $id)];
 
 $stock  = (int)$p['stock_quantity'];
 $out    = $p['status'] === 'out_of_stock' || $stock <= 0;

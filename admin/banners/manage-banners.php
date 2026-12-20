@@ -25,7 +25,7 @@ function save_banner_photo(array $f): array {
     return ['assets/uploads/banners/' . $fn, null];
 }
 function drop_banner_photo(?string $p): void {
-    if ($p && strpos($p, 'assets/uploads/banners/') === 0 && is_file(ROOT_PATH . '/' . $p)) { @unlink(ROOT_PATH . '/' . $p); }
+    if ($p && strpos($p, 'assets/uploads/banners/') === 0) { delete_upload($p); }
 }
 function banner_state(array $b): array {
     $now = time();

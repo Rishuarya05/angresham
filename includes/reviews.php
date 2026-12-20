@@ -72,7 +72,9 @@ function review_photos_for(array $reviewIds): array {
         $st = db()->prepare("SELECT id, review_id, path FROM review_photos WHERE review_id IN (" . implode(',', array_fill(0, count($ids), '?')) . ") ORDER BY sort_order, id");
         $st->execute($ids);
         $out = [];
-        foreach ($st as $r) { $out[(int)$r['review_id']][] = ['id' => (int)$r['id'], 'path' => $r['path']]; }
+        foreach ($st as $r) {
+            if (photo_available($r['path'])) { $out[(int)$r['review_id']][] = ['id' => (int)$r['id'], 'path' => $r['path']]; }   // a lost file is left out
+        }
         return $out;
     } catch (Throwable $e) { return []; }
 }
@@ -146,7 +148,5 @@ function drop_review_photo_files(string $where): void {
 }
 
 function review_photo_unlink(string $path): void {
-    if (strpos($path, REVIEW_PHOTO_DIR) === 0 && strpos($path, '..') === false && is_file(ROOT_PATH . '/' . $path)) {
-        @unlink(ROOT_PATH . '/' . $path);
-    }
+    if (strpos($path, REVIEW_PHOTO_DIR) === 0) { delete_upload($path); }
 }

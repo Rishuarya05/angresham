@@ -46,6 +46,12 @@ if (in_array($admin_active, ['dashboard', 'settings'], true)) {
     if (password_verify('admin123', (string)($admin['password_hash'] ?? ''))) { $setupTodo[] = 'Change the default admin password in <a href="' . url('admin/settings/account.php') . '">Settings → My account</a>.'; }
 }
 
+// Photos that vanished from the server (an update that emptied the website folder, for example)
+$lostUp = null;
+if (in_array($admin_active, ['dashboard', 'products', 'categories', 'banners'], true)) {
+    try { $lostUp = lost_uploads(); } catch (Throwable $e) {}
+}
+
 $navGroups = [
     'Overview'  => ['dashboard' => ['Dashboard', 'admin/dashboard.php']],
     'Catalogue' => [
@@ -275,6 +281,12 @@ $pageIcon = $admin_active === 'add' ? 'add' : ($admin_active ?: 'dashboard');
             <?= aico('alert', 18) ?><span><b>Your database needs a small update</b> to match the new files (<?= count($dbPending) ?> step<?= count($dbPending) === 1 ? '' : 's' ?>). Nothing is deleted. Download a backup first if you like (Launch checklist).</span>
             <button class="btn btn-primary btn-sm">Update database</button>
         </form>
+    <?php endif; ?>
+    <?php if (!empty($lostUp['files'])): ?>
+        <div class="alert bad db-update" role="alert">
+            <?= aico('alert', 18) ?><span><b><?= $lostUp['files'] ?> photo<?= $lostUp['files'] === 1 ? ' is' : 's are' ?> missing from the server</b> (<?= e(lost_uploads_text($lostUp)) ?>). Customers see a placeholder there. Your hosting backup can bring them back.</span>
+            <a class="btn btn-primary btn-sm" href="<?= url('admin/settings/launch.php#ck-photo-files-are-on-the-server') ?>">How to fix it</a>
+        </div>
     <?php endif; ?>
     <?php if ($setupTodo): ?>
         <div class="setup-todo" role="note">

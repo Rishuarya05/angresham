@@ -119,7 +119,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($do === 'clean_uploads') {
         [$files, $bytes] = unused_uploads();
         $n = 0;
-        foreach ($files as $rel) { if (@unlink(ROOT_PATH . '/' . $rel)) { $n++; } }
+        foreach ($files as $rel) { if (delete_upload($rel) || @unlink(ROOT_PATH . '/' . $rel)) { $n++; } }
         $msg = "Deleted {$n} unused photo" . ($n === 1 ? '' : 's') . ', freeing ' . round($bytes / 1048576, 2) . ' MB.';
         log_activity('launch', 'store', null, $msg, 'admin');
         $_SESSION['admin_flash'] = ['ok', $msg];
@@ -155,10 +155,8 @@ $weakAdmins  = array_column(array_filter(db()->query("SELECT email, password_has
     fn($a) => password_verify('admin123', (string)$a['password_hash'])), 'email');
 $pendingDb   = db_pending_migrations();
 $fixedSite   = configured_origin();
-$lostPhotos  = [];
-foreach (db()->query("SELECT DISTINCT p.id, p.name, i.image_url FROM product_images i JOIN products p ON p.id = i.product_id WHERE i.status = 'active' AND i.image_url LIKE 'assets/%'") as $r) {
-    if (strpos($r['image_url'], '.php') === false && !is_file(ROOT_PATH . '/' . strtok($r['image_url'], '?'))) { $lostPhotos[(int)$r['id']] = $r['name']; }
-}
+$lost        = lost_uploads();
+$lostNames   = array_merge(array_values($lost['sarees']), $lost['categories'], $lost['banners']);
 $dbUser      = (string)($GLOBALS['DB_USER'] ?? '');
 $dbPass      = (string)($GLOBALS['DB_PASS'] ?? '');
 $demoCount   = (int)$q("SELECT COUNT(*) FROM products WHERE sku LIKE 'DEMO-%' AND status <> 'inactive'");
@@ -187,6 +185,17 @@ $preset = image_preset(); $presetLabel = image_presets()[$preset['key']]['label'
 
 $C = function (string $state, string $title, string $detail, string $fix = '', string $link = '', string $linkLabel = '') {
     return compact('state', 'title', 'detail', 'fix', 'link', 'linkLabel');
+};
+[$upAll, $upCopied] = uploads_copied();
+$spareName  = basename(uploads_spare_dir());
+$photosKept = match (true) {
+    $spareName === '' && !$onLive => $C('info', 'Photos are safe during updates', 'Checked on the live server: every uploaded photo is also copied to a folder outside the website there, so putting a new version online can\'t delete it.'),
+    $spareName === ''     => $C('warn', 'Photos are safe during updates', 'There is no spare copy of the photos, so emptying the website folder during an update would delete them.',
+        (UPLOADS_COPY === false ? 'The spare copy is switched off in config/environment.php (uploads_copy); set it to \'auto\'.'
+                                : 'The website can\'t write to the folder above public_html. Ask your hosting support to allow it, or name another folder in config/environment.php (uploads_copy).')
+        . ' Until then, download assets/uploads in the File Manager after you add photos.'),
+    $upCopied < $upAll    => $C('warn', 'Photos are safe during updates', "{$upCopied} of {$upAll} uploaded files are copied to \"{$spareName}\" so far. The rest follow by themselves within about 10 minutes.", 'If this number stops growing, check the free space on your hosting.'),
+    default               => $C('ok', 'Photos are safe during updates', $upAll ? ($upAll === 1 ? 'The uploaded file has' : "All {$upAll} uploaded files have") . " a spare copy in \"{$spareName}\", outside the website folder. If an update empties the website folder, they come back by themselves." : 'Every photo you upload is also copied outside the website folder.'),
 };
 $sections = [
     'Security' => [
@@ -231,7 +240,12 @@ $sections = [
     'Catalogue & data' => [
         $C($demoCount ? 'bad' : 'ok', 'Demo sarees removed', $demoCount ? "{$demoCount} demo sarees (SKU DEMO-…) are still live on the store." : 'No demo sarees are showing.', $demoCount ? 'Add your own sarees, then use "Remove demo sarees" below.' : ''),
         $C($noPhoto ? 'warn' : 'ok', 'Every saree has a photo', $noPhoto ? "{$noPhoto} live saree" . ($noPhoto === 1 ? ' has' : 's have') . ' no photo (they show a placeholder).' : 'All live sarees have photos.', '', 'admin/products/manage-products.php', 'Products'),
-        $C($lostPhotos ? 'bad' : 'ok', 'Photo files are on the server', $lostPhotos ? count($lostPhotos) . ' saree(s) point to photo files that are missing: ' . implode(', ', array_slice($lostPhotos, 0, 5)) : 'Every product photo is in place.', 'Upload those photos again on the saree\'s edit page, or copy the assets/uploads folder to this server.', 'admin/products/manage-products.php', 'Products'),
+        $C($lost['files'] ? 'bad' : 'ok', 'Photo files are on the server',
+            $lost['files'] ? $lost['files'] . ' photo file' . ($lost['files'] === 1 ? ' is' : 's are') . ' missing, used by ' . lost_uploads_text($lost) . ': ' . implode(', ', array_slice($lostNames, 0, 6)) . (count($lostNames) > 6 ? ' and ' . (count($lostNames) - 6) . ' more' : '') . '. Customers see a placeholder there.'
+                           : 'Every saree, category and banner photo is in place.',
+            $onLive ? 'Bring them back from your hosting backup. In Hostinger: Websites → Manage → Backups → Files backups → a date before they went missing → Show files → open domains, your domain, public_html, assets → select only "uploads" → Restore files. Or add the photos again on each saree\'s edit page.'
+                    : 'Copy the assets/uploads folder from the live site, or add the photos again on each saree\'s edit page.', 'admin/products/manage-products.php', 'Products'),
+        $photosKept,
         $C($oddPrice ? 'warn' : 'ok', 'Prices look sensible', $oddPrice ? 'Check: ' . implode(', ', array_map(fn($p) => $p['name'] . ' (' . money($p['selling_price']) . ')', $oddPrice)) : 'No unusual prices found.', '', 'admin/products/manage-products.php', 'Products'),
         $C($catNoPhoto ? 'warn' : 'ok', 'Category photos', $catNoPhoto ? "{$catNoPhoto} categor" . ($catNoPhoto === 1 ? 'y uses' : 'ies use') . ' a demo or empty photo on the homepage.' : 'All categories have their own photo.', '', 'admin/categories/manage-categories.php', 'Categories'),
         $C($orderCount ? 'warn' : 'ok', 'Test orders cleared', $orderCount ? "{$orderCount} order" . ($orderCount === 1 ? '' : 's') . ' in the system. If these were tests, delete them before launch so reports start clean.' : 'No orders yet — a clean start.'),
@@ -280,7 +294,7 @@ $ic = ['ok' => 'check', 'warn' => 'alert', 'bad' => 'x', 'info' => 'sparkle'];
                 <div class="panel-head"><h3><?= e($title) ?></h3></div>
                 <ul class="check-list">
                     <?php foreach ($items as $it): ?>
-                        <li class="ck <?= $it['state'] ?>">
+                        <li class="ck <?= $it['state'] ?>" id="ck-<?= e(trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($it['title'])), '-')) ?>">
                             <span class="ck-ic"><?= aico($ic[$it['state']], 15) ?></span>
                             <div class="ck-body">
                                 <b><?= e($it['title']) ?></b>
@@ -300,7 +314,7 @@ $ic = ['ok' => 'check', 'warn' => 'alert', 'bad' => 'x', 'info' => 'sparkle'];
             <div class="panel-head"><h3><?= aico('download') ?> Backup</h3></div>
             <p class="muted-text">A complete copy of the database — sarees, orders, customers, settings — as one .sql file. Keep it somewhere safe (not on the website).</p>
             <form method="post" style="margin-top:12px;"><?= csrf_field() ?><input type="hidden" name="do" value="backup"><button class="btn btn-primary"><?= aico('download', 16) ?> Download backup now</button></form>
-            <p class="hint">Photos live in assets/uploads — copy that folder too.</p>
+            <p class="hint">Photos are not in this file. Download the assets/uploads folder from your hosting's File Manager now and then too.</p>
             <?php require_once ROOT_PATH . '/includes/backup.php'; $saved = backup_files(); ?>
             <h4 style="margin:16px 0 6px;font-size:14px;">Nightly automatic backups</h4>
             <?php if (!auto_on('auto_backup')): ?>
@@ -357,6 +371,7 @@ $ic = ['ok' => 'check', 'warn' => 'alert', 'bad' => 'x', 'info' => 'sparkle'];
                 <li>Open this page on the live site and clear every red item.</li>
                 <li>Place one real online order yourself, check the emails arrive, then cancel it (the money comes back by itself).</li>
                 <li>Delete the test orders and demo sarees, then press <b>Mark the store as live</b> — the delete tools lock so real orders stay safe.</li>
+                <li>Later updates: replace only the changed code files. Never empty the website folder first — your photos (<code>assets/uploads</code>) and passwords (<code>config/*.local.php</code>) live only on the server.</li>
             </ol>
         </section>
     </div>

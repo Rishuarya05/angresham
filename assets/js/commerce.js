@@ -2,6 +2,7 @@
    AngResham — Shopping helpers (loaded on every storefront page, after main.js)
    · Mini-cart drawer after "Add to Cart" (+ free-shipping progress)
    · Quick view modal on product cards
+   · Share a saree (the phone's own share menu, or our sheet)
    · Recently viewed (remembered in this browser)
    · Search-as-you-type suggestions on the header search bar
    Cart / wishlist data still flows through main.js (window.AG).
@@ -138,6 +139,84 @@
                 if (window.AG && window.AG.markWishlisted) window.AG.markWishlisted(body);
             })
             .catch(function () { body.innerHTML = '<p class="qv-loading">Could not load this saree. Please try again.</p>'; });
+    });
+
+    /* =====================================================
+       Share a saree: any [data-share] button inside an element with data-share-url / -title / -text … (product page).
+       Phones open their own share menu (WhatsApp, Instagram, SMS …). Computers, and app browsers without one, get this sheet.
+       ===================================================== */
+    var sheet = null, sharing = false;
+    var WAYS = [
+        ['wa', 'WhatsApp', '<svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M16 3C9.4 3 4 8.4 4 15c0 2.1.6 4.1 1.6 5.9L4 29l8.3-1.6c1.7.9 3.6 1.4 5.7 1.4 6.6 0 12-5.4 12-12S22.6 3 16 3Zm0 21.8c-1.8 0-3.5-.5-5-1.4l-.4-.2-3.6.7.7-3.5-.2-.4c-1-1.6-1.5-3.4-1.5-5.3 0-5.4 4.4-9.8 9.8-9.8s9.8 4.4 9.8 9.8-4.4 9.8-9.9 9.8Zm5.4-7.3c-.3-.1-1.8-.9-2-1-.3-.1-.5-.1-.7.1-.2.3-.7 1-.9 1.2-.2.2-.3.2-.6.1-1.8-.9-3-1.6-4.2-3.6-.3-.5.3-.5.8-1.6.1-.2 0-.4 0-.5 0-.1-.7-1.6-.9-2.2-.2-.6-.5-.5-.7-.5h-.6c-.2 0-.5.1-.8.4-.3.3-1 1-1 2.5s1.1 2.9 1.2 3.1c.2.2 2.2 3.4 5.3 4.7 2 .8 2.7.9 3.7.8.6-.1 1.8-.8 2.1-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.2-.6-.3Z"/></svg>',
+            function (d) { return 'https://wa.me/?text=' + encodeURIComponent(d.text + '\n' + d.url); }],
+        ['fb', 'Facebook', '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-7.6h2.6l.4-3h-3V8.5c0-.9.3-1.5 1.6-1.5h1.6V4.3c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H7.9v3h2.6V21h3Z"/></svg>',
+            function (d) { return 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(d.url); }],
+        ['pin', 'Pinterest', '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.2 3.2c-4.9 0-7.4 3.3-7.4 6.3 0 1.8.7 3.4 2.1 4 .2.1.5 0 .5-.2l.2-.9c.1-.3 0-.4-.1-.6-.4-.5-.7-1.2-.7-2.1 0-2.7 2-5.2 5.3-5.2 2.9 0 4.5 1.8 4.5 4.1 0 3.1-1.4 5.7-3.4 5.7-1.1 0-2-.9-1.7-2.1.3-1.4 1-2.8 1-3.8 0-.9-.5-1.6-1.4-1.6-1.1 0-2 1.2-2 2.7 0 1 .3 1.7.3 1.7l-1.4 5.8c-.4 1.7-.1 3.8 0 4 0 .1.2.2.2.1.1-.1 1.4-1.7 1.8-3.4l.7-2.8c.4.7 1.4 1.3 2.5 1.3 3.3 0 5.6-3 5.6-7.1-.1-3.1-2.7-5.9-6.6-5.9Z"/></svg>',
+            function (d) { return 'https://www.pinterest.com/pin/create/button/?url=' + encodeURIComponent(d.url) + '&media=' + encodeURIComponent(d.photo) + '&description=' + encodeURIComponent(d.text); }],
+        ['tg', 'Telegram', '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.7 4.2 3.4 10.9c-1 .4-1 1.1-.1 1.4l4.3 1.4 1.7 5.2c.2.6.4.8.8.8s.6-.2.9-.5l2.1-2 4.3 3.2c.8.4 1.4.2 1.6-.7l2.9-13.7c.3-1.2-.4-1.7-1.2-1.8ZM9 13.3l8.1-5.1c.4-.2.7-.1.4.2l-6.7 6-.3 2.9L9 13.3Z"/></svg>',
+            function (d) { return 'https://t.me/share/url?url=' + encodeURIComponent(d.url) + '&text=' + encodeURIComponent(d.text); }],
+        ['mail', 'Email', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4.5 7.5 7.5 6 7.5-6"/></svg>',
+            function (d) { return 'mailto:?subject=' + encodeURIComponent(d.title) + '&body=' + encodeURIComponent(d.text + '\n\n' + d.url); }]
+    ];
+    function copyText(text, done) {
+        var old = function () {                        // older browsers and http:// pages
+            var t = document.createElement('textarea');
+            t.value = text; t.setAttribute('readonly', ''); t.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+            document.body.appendChild(t); t.select();
+            var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+            t.remove(); done(ok);
+        };
+        if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function () { done(true); }, old);
+        else old();
+    }
+    function openShare(d) {
+        if (!sheet) {
+            sheet = document.createElement('div');
+            sheet.className = 'share-modal';
+            sheet.setAttribute('aria-hidden', 'true');
+            document.body.appendChild(sheet);
+            sheet.addEventListener('click', function (e) {
+                if (e.target.closest('[data-close]')) { closeOverlay(sheet); return; }
+                var c = e.target.closest('[data-sh-copy]');
+                if (!c) return;
+                var box = sheet.querySelector('.sh-link input');
+                copyText(box.value, function (ok) {
+                    if (!ok) { box.focus(); box.select(); }
+                    c.textContent = ok ? 'Copied ✓' : 'Press Ctrl C';
+                    c.classList.toggle('done', ok);
+                    clearTimeout(c._t); c._t = setTimeout(function () { c.textContent = 'Copy link'; c.classList.remove('done'); }, 2400);
+                });
+            });
+        }
+        sheet.innerHTML = '<div class="sh-backdrop" data-close></div>' +
+            '<div class="sh-panel" role="dialog" aria-modal="true" aria-label="Share this saree">' +
+                '<button type="button" class="mc-x sh-x" data-close aria-label="Close">' + svg('<path d="M6 6l12 12M18 6 6 18"/>') + '</button>' +
+                '<div class="sh-item">' + (d.thumb ? '<img src="' + esc(d.thumb) + '" alt="">' : '') +
+                    '<div><span class="lx-eyebrow">Share this saree</span><b>' + esc(d.title) + '</b><em>' + esc(d.price) + '</em></div></div>' +
+                '<div class="sh-ways">' + WAYS.filter(function (w) { return w[0] !== 'pin' || d.photo; }).map(function (w) {
+                    return '<a class="sh-way sh-' + w[0] + '" href="' + esc(w[3](d)) + '"' + (w[0] === 'mail' ? '' : ' target="_blank" rel="noopener"') + '><i>' + w[2] + '</i>' + w[1] + '</a>';
+                }).join('') + '</div>' +
+                '<div class="sh-link"><input type="text" readonly value="' + esc(d.url) + '" aria-label="Link to this saree"><button type="button" class="btn btn-primary" data-sh-copy>Copy link</button></div>' +
+            '</div>';
+        void sheet.offsetWidth;                        // so it slides in the first time too
+        openOverlay(sheet);
+    }
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('[data-share]');
+        var from = b && b.closest('[data-share-url]');
+        if (!from) return;
+        e.preventDefault();
+        var g = function (k) { return from.getAttribute('data-share-' + k) || ''; };
+        var d = { url: g('url'), title: g('title'), text: g('text') || g('title'), price: g('price'), thumb: g('thumb'), photo: g('photo') };
+        if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
+            if (sharing) return;                       // the menu is already open
+            sharing = true;
+            navigator.share({ title: d.title, text: d.text, url: d.url })
+                .catch(function (err) { if (!err || err.name !== 'AbortError') openShare(d); })      // AbortError = the customer closed the menu
+                .then(function () { sharing = false; });
+            return;
+        }
+        openShare(d);
     });
 
     /* =====================================================

@@ -31,7 +31,7 @@ if (!$product || (!in_array($product['status'], ['active', 'out_of_stock'], true
 
 $imgStmt = db()->prepare("SELECT image_url, alt_text FROM product_images WHERE product_id = ? AND status='active' ORDER BY is_primary DESC, sort_order, id");
 $imgStmt->execute([$id]);
-$images = $imgStmt->fetchAll();
+$images = array_values(array_filter($imgStmt->fetchAll(), fn($im) => photo_available($im['image_url'])));   // a lost file is left out
 if (!$images) { $images = [['image_url' => '', 'alt_text' => $product['name']]]; }
 
 $similar = fetch_products('WHERE p.category_id = ? AND p.id <> ? AND p.status = "active" ORDER BY p.is_featured DESC, p.created_at DESC',
@@ -72,8 +72,13 @@ unset($_SESSION['alert_flash']);
 
 // ---- Share / SEO ----
 $firstImg   = trim((string)($images[0]['image_url'] ?? ''));
-$page_image = $firstImg === '' ? '' : (preg_match('#^https?://#', $firstImg) ? $firstImg : abs_url(ltrim($firstImg, '/')));
+$photoAbs   = $firstImg === '' ? '' : (preg_match('#^https?://#', $firstImg) ? $firstImg : abs_url(image_rel_path($firstImg)));
+$shareJpg   = share_photo($firstImg);      // wide JPEG that WhatsApp, Facebook … show in full
+$page_image = $shareJpg !== null ? abs_url($shareJpg) : $photoAbs;
+if ($shareJpg !== null) { $page_image_size = [SHARE_W, SHARE_H, 'image/jpeg']; }
+$page_image_alt = product_alt($product);
 $page_type  = 'product';
+$shareText  = $product['name'] . ' — ' . money($product['selling_price']) . ' at ' . business_info()['brand'];
 $jsonLd = [
     '@context' => 'https://schema.org',
     '@type'    => 'Product',
@@ -129,7 +134,7 @@ foreach (array_slice($reviews, 0, 5) as $rv) {
 if (!empty($product['fabric'])) { $jsonLd['material'] = $product['fabric']; }
 if (!empty($product['color']))  { $jsonLd['color'] = $product['color']; }
 if (strcasecmp(trim((string)get_setting('country_of_origin', 'India')), 'India') === 0) { $jsonLd['countryOfOrigin'] = ['@type' => 'Country', 'name' => 'India']; }
-if ($page_image !== '') { $jsonLd['image'] = [$page_image]; }
+if ($photoAbs !== '') { $jsonLd['image'] = [$photoAbs]; }
 if ($rating['count'] > 0) {
     $jsonLd['aggregateRating'] = ['@type' => 'AggregateRating', 'ratingValue' => $rating['stars'], 'reviewCount' => $rating['count']];
 }
@@ -164,6 +169,7 @@ $intro     = trim((string)($product['short_description'] ?? ''));
 if ($descParas && $intro !== '' && strcasecmp(trim($descParas[0]), $intro) === 0) { array_shift($descParas); }
 $bag = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l-1 12H7L6 8Z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>';
 $heart = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.3-9.1C1.5 8.2 3.4 4.5 7 4.5c2.1 0 3.6 1.1 5 3 1.4-1.9 2.9-3 5-3 3.6 0 5.5 3.7 4.3 6.9-1.8 4.5-9.3 9.1-9.3 9.1Z"/></svg>';
+$shareIco = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="17.5" cy="5" r="2.6"/><circle cx="6.5" cy="12" r="2.6"/><circle cx="17.5" cy="19" r="2.6"/><path d="m8.8 10.6 6.4-4.1M8.8 13.4l6.4 4.1"/></svg>';
 $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
 ?>
 
@@ -182,7 +188,9 @@ $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
             <span class="sep" aria-hidden="true">✦</span><span aria-current="page"><?= e($product['name']) ?></span>
         </nav>
 
-        <div class="pd-grid">
+        <!-- data-share-… : what every "Share" button inside sends (assets/js/commerce.js) -->
+        <div class="pd-grid" data-share-url="<?= e($currentUrl) ?>" data-share-title="<?= e($product['name']) ?>" data-share-text="<?= e($shareText) ?>"
+             data-share-price="<?= e(money($product['selling_price'])) ?>" data-share-thumb="<?= e($mainImg) ?>" data-share-photo="<?= e($photoAbs) ?>">
             <!-- ============ Gallery (fits the screen; thumbnails beside it on desktop) ============ -->
             <div class="pd-gallery<?= count($images) > 1 ? ' has-thumbs' : '' ?>">
                 <?php if (count($images) > 1): ?>
@@ -207,13 +215,17 @@ $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
                     <?php endif; ?>
                     <?php if ($pct > 0): ?><span class="pd-badge"><?= $pct ?>% off</span><?php endif; ?>
                     <button class="pd-wish wish-btn" type="button" data-wish="<?= $id ?>" data-id="<?= $id ?>" aria-label="Add to wishlist"><?= str_replace('<svg ', '<svg class="ic-heart" ', $heart) ?></button>
+                    <button class="pd-share" type="button" data-share aria-label="Share this saree" title="Share"><?= $shareIco ?></button>
                     <span class="pd-counter">1/<?= count($images) ?></span>
                 </div>
             </div>
 
             <!-- ============ Buying panel ============ -->
             <div class="pd-info">
-                <?php if (!empty($product['category_name'])): ?><span class="pd-cat"><?= e($product['category_name']) ?></span><?php endif; ?>
+                <div class="pd-topline">
+                    <?php if (!empty($product['category_name'])): ?><span class="pd-cat"><?= e($product['category_name']) ?></span><?php endif; ?>
+                    <button class="pd-share-link" type="button" data-share><?= $shareIco ?> Share</button>
+                </div>
                 <h1 class="pd-title"><?= e($product['name']) ?></h1>
                 <div class="pd-rating">
                     <?php if ($rating['count'] > 0): ?>
@@ -352,7 +364,8 @@ $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
                         <?php else: ?>
                             <div class="rv-empty">
                                 <?= stars_html(0, 'stars') ?>
-                                <p><b>No reviews yet.</b> Be the first to share what you think of this saree.</p>
+                                <h3 class="rv-h">Be the first to review</h3>
+                                <p>No reviews yet. Tell others how the fabric feels, how true the colour is and how it drapes.</p>
                             </div>
                         <?php endif; ?>
                     </div>
@@ -368,11 +381,17 @@ $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
                             <form method="post" action="<?= url('products/submit-review.php') ?>" class="rv-form" enctype="multipart/form-data">
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="product_id" value="<?= $id ?>">
-                                <div class="rv-stars-input" role="radiogroup" aria-label="Your rating">
-                                    <?php $cur = (int)($myReview['rating'] ?? 0); for ($s = 5; $s >= 1; $s--): ?>
-                                        <input type="radio" id="rvs<?= $s ?>" name="rating" value="<?= $s ?>" <?= $cur === $s ? 'checked' : '' ?> required>
-                                        <label for="rvs<?= $s ?>" title="<?= $s ?> star<?= $s > 1 ? 's' : '' ?>">★</label>
-                                    <?php endfor; ?>
+                                <h3 class="rv-h"><?= $myReview ? 'Your review' : 'Write a review' ?></h3>
+                                <div class="rv-rate">
+                                    <span class="rv-rate-label">Your rating</span>
+                                    <div class="rv-stars-input" role="radiogroup" aria-label="Your rating">
+                                        <?php $rvWords = [1 => 'Not for me', 2 => 'Could be better', 3 => 'It’s okay', 4 => 'Really nice', 5 => 'Loved it'];
+                                        $cur = (int)($myReview['rating'] ?? 0); for ($s = 5; $s >= 1; $s--): $nStars = $s . ' star' . ($s > 1 ? 's' : ''); ?>
+                                            <input type="radio" id="rvs<?= $s ?>" name="rating" value="<?= $s ?>" data-word="<?= e($rvWords[$s]) ?>" aria-label="<?= $nStars ?>" <?= $cur === $s ? 'checked' : '' ?> required>
+                                            <label for="rvs<?= $s ?>" title="<?= $nStars ?>">★</label>
+                                        <?php endfor; ?>
+                                    </div>
+                                    <span class="rv-rate-word" data-rv-word aria-live="polite"><?= e($rvWords[$cur] ?? 'Tap a star') ?></span>
                                 </div>
                                 <input class="form-input" name="title" maxlength="150" placeholder="Headline (optional)" value="<?= e($myReview['title'] ?? '') ?>">
                                 <textarea class="form-textarea" name="body" minlength="10" maxlength="3000" required placeholder="How did the saree look, feel and drape?"><?= e($myReview['body'] ?? '') ?></textarea>
@@ -387,8 +406,8 @@ $mainImg = image_url($images[0]['image_url'], $product['name'], $id);
                                             </label>
                                         <?php endforeach; ?>
                                         <label class="rv-photo-add"<?= count($myPhotos) >= REVIEW_PHOTO_MAX ? ' hidden' : '' ?>>
-                                            <input type="file" name="photos[]" accept="image/jpeg,image/png,image/webp,image/*" multiple>
-                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2.5"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/></svg>
+                                            <input class="sr-only" type="file" name="photos[]" accept="image/jpeg,image/png,image/webp,image/*" multiple>
+                                            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2.5"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 5l1.5-2h5L16 5"/></svg>
                                             <span>Add photo</span>
                                         </label>
                                     </div>

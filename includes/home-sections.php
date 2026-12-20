@@ -224,7 +224,8 @@ function home_videos(): array {
     foreach ($all as $v) {
         $p = $products[$v['product']] ?? null;
         if (!$p || !in_array($p['status'] ?? '', ['active', 'out_of_stock'], true)) { continue; }   // hidden / deleted saree
-        if (!is_file(ROOT_PATH . '/' . $v['video'])) { continue; }
+        if (!upload_present($v['video'])) { continue; }
+        if ($v['poster'] !== '' && !upload_present($v['poster'])) { $v['poster'] = ''; }     // the saree's photo is the cover then
         $v['p'] = $p;
         $out[] = $v;
     }
@@ -234,5 +235,5 @@ function home_videos(): array {
 /** Delete an uploaded video or cover picture (only ever inside assets/uploads/videos/). */
 function drop_video_file(string $p): void {
     $p = video_rel_path($p);
-    if ($p !== '' && is_file(ROOT_PATH . '/' . $p)) { @unlink(ROOT_PATH . '/' . $p); }
+    if ($p !== '') { delete_upload($p); }
 }

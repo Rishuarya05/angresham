@@ -10,8 +10,10 @@ header('Content-Type: image/svg+xml; charset=utf-8');
 header('Cache-Control: public, max-age=604800');
 
 $name = isset($_GET['name']) ? trim($_GET['name']) : 'AngResham';
-$name = preg_replace('/[^\p{L}\p{N}\s&\-]/u', '', $name);
-$name = mb_substr($name, 0, 38);
+$name = preg_replace('/[^\p{L}\p{M}\p{N}\s&\-]/u', '', $name);          // \p{M}: the vowel signs of Hindi names
+if (mb_strlen($name) > 56) {                                  // cut between words, never inside one
+    $name = preg_replace('/\s+\S*$/u', '', mb_substr($name, 0, 56)) ?: mb_substr($name, 0, 56);
+}
 if ($name === '') {
     $name = 'AngResham';
 }
@@ -41,6 +43,24 @@ foreach ($words as $w) {
 }
 if ($initials === '') {
     $initials = 'A';
+}
+
+// A long name goes on two even lines, so it stays inside the frame.
+$lines = [$name];
+if (mb_strlen($name) > 22) {
+    $best = PHP_INT_MAX;
+    for ($i = 1; $i < count($words); $i++) {
+        $two  = [implode(' ', array_slice($words, 0, $i)), implode(' ', array_slice($words, $i))];
+        $long = max(array_map('mb_strlen', $two));
+        if ($long < $best) { $best = $long; $lines = $two; }
+    }
+}
+$size = min(34, (int)floor(470 / (max(array_map('mb_strlen', $lines)) * 0.54)));
+$y    = count($lines) === 2 ? 580 : 592;
+$nameSvg = '';
+foreach ($lines as $line) {
+    $nameSvg .= '<tspan x="300" y="' . $y . '">' . htmlspecialchars($line, ENT_QUOTES, 'UTF-8') . '</tspan>';
+    $y += $size + 8;
 }
 
 $nameEsc = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
@@ -76,9 +96,9 @@ echo <<<SVG
   <rect x="293" y="513" width="14" height="14" fill="{$gold}" transform="rotate(45 300 520)"/>
 
   <!-- name -->
-  <text x="300" y="592" text-anchor="middle" fill="{$maroon}"
-        font-family="Georgia, 'Times New Roman', serif" font-size="34">{$nameEsc}</text>
-  <text x="300" y="636" text-anchor="middle" fill="{$maroon}" opacity="0.6"
+  <text text-anchor="middle" fill="{$maroon}"
+        font-family="Georgia, 'Times New Roman', serif" font-size="{$size}">{$nameSvg}</text>
+  <text x="300" y="{$y}" text-anchor="middle" fill="{$maroon}" opacity="0.6"
         font-family="Georgia, serif" font-style="italic" font-size="20">Premium Saree</text>
 </svg>
 SVG;

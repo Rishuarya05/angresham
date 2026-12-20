@@ -23,6 +23,7 @@ if ($agMode === 'auto') {
 define('APP_ENV', $agMode === 'production' ? 'production' : 'development');
 define('APP_DEBUG', APP_ENV === 'development');
 define('APP_SITE_URL', (string)($agEnv['site_url'] ?? ''));   // fixed address for absolute links (see includes/security.php)
+define('UPLOADS_COPY', $agEnv['uploads_copy'] ?? 'auto');     // spare copy of uploaded photos (see includes/uploads.php)
 define('APP_HTTPS', (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
     || ($_SERVER['SERVER_PORT'] ?? '') === '443'
     || strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
@@ -139,9 +140,13 @@ if (PHP_SAPI !== 'cli' && !preg_match('#/admin/#', (string)($_SERVER['SCRIPT_NAM
 // ---- Core includes ----
 require_once __DIR__ . '/db.php';
 require_once ROOT_PATH . '/includes/functions.php';
+require_once ROOT_PATH . '/includes/uploads.php';      // uploaded photos + their spare copy outside the website folder
 require_once ROOT_PATH . '/includes/security.php';     // fixed site address, rate limits
 require_once ROOT_PATH . '/includes/gst.php';          // invoice numbers + GST split
 require_once ROOT_PATH . '/includes/mailer.php';
 require_once ROOT_PATH . '/includes/account.php';
 require_once ROOT_PATH . '/includes/reviews.php';
 require_once ROOT_PATH . '/includes/automation.php';   // event hooks + scheduled jobs (see Admin → Settings → Automation)
+
+// Live site: if an update emptied the uploads folder, put the photos back before the page is built.
+try { uploads_guard(); } catch (Throwable $e) { error_log('uploads_guard: ' . $e->getMessage()); }

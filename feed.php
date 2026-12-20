@@ -21,7 +21,7 @@ echo '<title>' . $x($brand) . ' sarees</title><link>' . $x(abs_url('')) . '</lin
 
 foreach ($rows as $p) {
     $imgs->execute([(int)$p['id']]);
-    $photos = array_values(array_filter(array_map('trim', $imgs->fetchAll(PDO::FETCH_COLUMN))));
+    $photos = array_values(array_filter(array_map('photo_or_none', $imgs->fetchAll(PDO::FETCH_COLUMN))));
     if (!$photos) { continue; }
     $inStock = $p['status'] === 'active' && (int)$p['stock_quantity'] > 0;
     $mrp     = (float)$p['mrp'];

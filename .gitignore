@@ -11,6 +11,8 @@ logs/*
 # (the folders and their protection files stay)
 assets/uploads/*/*
 !assets/uploads/*/.gitkeep
+# "the uploads are complete" mark made by the live site (includes/uploads.php)
+assets/uploads/.kept
 
 # Combined stylesheets are built on the live server from the source files (css_bundle())
 assets/css/bundle-*.css

@@ -576,6 +576,7 @@ function run_automations(bool $force = false): array {
         'Daily summary'             => 'auto_job_daily_digest',
         'Housekeeping'              => 'auto_job_housekeeping',
         'Nightly backup'            => 'auto_job_backup',
+        'Photo safety copy'         => 'auto_job_photo_copy',        // includes/uploads.php
     ];
     $out = [];
     foreach ($jobs as $label => $fn) {

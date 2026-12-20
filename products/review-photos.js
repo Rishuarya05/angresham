@@ -2,12 +2,19 @@
    AngResham — review photos on the product page
    1. Review form: up to N photos, made smaller in the browser before upload
       (phone photos are 3–8 MB; they leave as ~150–400 KB), with previews and ✕ to drop one.
+      The word beside the stars follows the chosen star ("Loved it").
    2. Photos under a review open large in a simple viewer (← → / swipe, Esc closes).
    ===================================================== */
 (function () {
     'use strict';
 
-    /* ---------- 1. the photo field in the review form ---------- */
+    /* ---------- 1. the review form ---------- */
+    var word = document.querySelector('[data-rv-word]');
+    if (word) {
+        word.parentNode.addEventListener('change', function (e) {
+            if (e.target.dataset.word) word.textContent = e.target.dataset.word;
+        });
+    }
     var field = document.querySelector('[data-rv-photos]');
     if (field && window.DataTransfer) {
         var form   = field.closest('form');

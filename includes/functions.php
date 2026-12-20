@@ -65,8 +65,12 @@ function css_bundle(array $files): string {
         $css = preg_replace('/\s*([{};,>])\s*/', '$1', $css);                    // spaces around punctuation
         $css = str_replace(';}', '}', $css);
         $css = preg_replace_callback('/\x01(\d+)\x01/', fn($m) => $keep[(int)$m[1]], $css);
-        if (@file_put_contents($dir . '/' . $name . '.tmp', $css, LOCK_EX) === false || !@rename($dir . '/' . $name . '.tmp', $dir . '/' . $name)) {
-            return $tags();
+        // Written under a name of its own first: several visitors can get here at once, and a half-written file
+        // would be remembered by browsers and the CDN for weeks.
+        $tmp = $dir . '/' . $name . '.' . bin2hex(random_bytes(4)) . '.tmp';
+        if (@file_put_contents($tmp, $css) !== strlen($css) || !@rename($tmp, $dir . '/' . $name)) {
+            @unlink($tmp);
+            if (!is_file($dir . '/' . $name)) { return $tags(); }
         }
         foreach (glob($dir . '/bundle-*.css') ?: [] as $old) {               // tidy older builds after a day
             if (basename($old) !== $name && filemtime($old) < time() - 86400) { @unlink($old); }
@@ -106,12 +110,17 @@ function return_address(): string {
     return $b['address'] !== '' ? ($b['legal_name'] ?: $b['brand']) . "\nAttn: Returns\n" . $b['address'] : '';
 }
 
-/** Add ?v=<file time> to a local CSS/JS URL built with url() (page-specific files outside /assets). */
+/**
+ * Add ?v=<file time> to a local CSS/JS URL built with url() (page-specific files outside /assets).
+ * The live site sits at the top of its domain, so its folder part is empty ("/products/product.css"). That is a
+ * normal case: treating it as "not ours" once left the live page styles without a version, and visitors saw new
+ * pages with styles that were weeks old.
+ */
 function with_version(string $u): string {
     if (strpos($u, '?') !== false || !preg_match('/\.(css|js)$/', $u)) { return $u; }
-    $base = rtrim(BASE_URL, '/');
-    $rel  = ($base !== '' && strpos($u, $base . '/') === 0) ? substr($u, strlen($base) + 1) : null;
-    if ($rel !== null && is_file($f = ROOT_PATH . '/' . $rel)) { $u .= '?v=' . filemtime($f); }
+    $base = rtrim(BASE_URL, '/') . '/';                                                // "/" live, "/Angresham-main/" locally
+    if (!str_starts_with($u, $base) || str_starts_with($u, '//')) { return $u; }        // a file on another site
+    if (is_file($f = ROOT_PATH . '/' . substr($u, strlen($base)))) { $u .= '?v=' . filemtime($f); }
     return $u;
 }
 
@@ -337,17 +346,28 @@ function discount_pct($mrp, $selling): int {
 
 /**
  * Resolve a product/banner image URL.
- * Accepts absolute http(s) URLs, app-relative paths, or empty (placeholder).
+ * Accepts absolute http(s) URLs, app-relative paths, or empty (placeholder). A photo whose file is
+ * missing shows the placeholder too, never a broken-image icon with its text spilling over the card.
  */
 function image_url(?string $path, string $fallbackName = 'AngResham', int $seed = 0): string {
     $path = trim((string)$path);
-    if ($path === '') {
+    if (!photo_available($path)) {
         return url('assets/images/placeholder.php?c=' . $seed . '&name=' . rawurlencode($fallbackName));
     }
-    if (preg_match('#^https?://#', $path)) {
-        return $path;
-    }
-    return url(image_rel_path($path));
+    return preg_match('#^https?://#', $path) ? $path : url(image_rel_path($path));
+}
+
+/** Is the file behind a stored photo there? (Photos on other sites count as there; a lost upload is first taken from the spare copy.) */
+function photo_available(?string $path): bool {
+    $rel = image_rel_path($path);
+    if ($rel === '') { return false; }
+    if (preg_match('#^(https?:)?//#i', $rel)) { return true; }
+    return upload_present((string)strtok($rel, '?'));
+}
+
+/** The stored photo, or '' when its file is missing (for places that have their own artwork without a photo). */
+function photo_or_none(?string $path): string {
+    return photo_available($path) ? trim((string)$path) : '';
 }
 
 /**
@@ -390,8 +410,8 @@ function make_small_photo(string $abs): ?string {
     imagealphablending($dst, false); imagesavealpha($dst, true);
     imagecopyresampled($dst, $src, 0, 0, 0, 0, imagesx($dst), imagesy($dst), $w, $h);
     $src = null;
-    $ok = imagewebp($dst, $small . '.tmp', 78) && @rename($small . '.tmp', $small);
-    if (!$ok) { @unlink($small . '.tmp'); return null; }
+    $tmp = $small . '.' . bin2hex(random_bytes(4)) . '.part';                // two visitors may make the same one
+    if (!@imagewebp($dst, $tmp, 78) || !@rename($tmp, $small)) { @unlink($tmp); return is_file($small) ? $small : null; }
     return $small;
 }
 
@@ -415,6 +435,71 @@ function photo_srcset(?string $path, string $sizes): string {
     if (!$full || !$sm) { return ''; }
     $smUrl = url(substr($small, strlen(ROOT_PATH) + 1));
     return ' srcset="' . e($smUrl) . ' ' . (int)$sm[0] . 'w, ' . e(url($rel)) . ' ' . (int)$full[0] . 'w" sizes="' . e($sizes) . '"';
+}
+
+/* ---------------------------------------------------------------------------
+ * Picture for shared links (WhatsApp, Facebook, Telegram …)
+ * ------------------------------------------------------------------------- */
+
+const SHARE_W = 1200;
+const SHARE_H = 630;
+
+/**
+ * Those apps show a wide JPEG. Saree photos are tall WebP files, which they crop to the middle or don't show at all,
+ * so a saree gets its own picture: the whole photo on a soft, blurred background. Made once, next to the photo
+ * ("<name>-share.jpg"). Returns its site-relative path, or null when there is no photo or no GD.
+ */
+function share_photo(?string $path): ?string {
+    $rel = image_rel_path($path);
+    if (!str_starts_with($rel, 'assets/uploads/') || !preg_match('/\.(jpe?g|png|webp)$/i', $rel) || !photo_available($rel)) { return null; }
+    $outRel = preg_replace('/\.[^.]+$/', '', $rel) . '-share.jpg';
+    $out    = ROOT_PATH . '/' . $outRel;
+    if (is_file($out)) { return $outRel; }
+    foreach (['imagejpeg', 'imagescale', 'imagefilter'] as $need) { if (!function_exists($need)) { return null; } }
+    $abs  = ROOT_PATH . '/' . $rel;
+    $info = @getimagesize($abs);
+    if (!$info || !image_memory_ok($info[0] * $info[1])) { return null; }
+    $src = match ($info['mime'] ?? '') {
+        'image/jpeg' => @imagecreatefromjpeg($abs),
+        'image/png'  => @imagecreatefrompng($abs),
+        'image/webp' => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($abs) : false,
+        default      => false,
+    };
+    if (!$src) { return null; }
+    $w = imagesx($src); $h = imagesy($src);
+    $im = imagecreatetruecolor(SHARE_W, SHARE_H);
+
+    // Background: the photo itself, shrunk to a few pixels, blurred and stretched again (quick and very soft), in the store's maroon
+    $k  = max(SHARE_W / $w, SHARE_H / $h);
+    $cw = (int)round(SHARE_W / $k); $ch = (int)round(SHARE_H / $k);
+    $bg = imagecreatetruecolor(60, 32);
+    imagefill($bg, 0, 0, imagecolorallocate($bg, 251, 246, 238));
+    imagecopyresampled($bg, $src, 0, 0, intdiv($w - $cw, 2), (int)(($h - $ch) * .3), 60, 32, $cw, $ch);
+    for ($i = 0; $i < 8; $i++) { imagefilter($bg, IMG_FILTER_GAUSSIAN_BLUR); }
+    // imagescale() blends between the pixels; imagecopyresampled() would leave them visible as squares
+    if ($mid = imagescale($bg, 240, 128, IMG_BILINEAR_FIXED)) {
+        for ($i = 0; $i < 8; $i++) { imagefilter($mid, IMG_FILTER_GAUSSIAN_BLUR); }
+        if ($soft = imagescale($mid, SHARE_W + 40, SHARE_H + 40, IMG_BILINEAR_FIXED)) { imagecopy($im, $soft, 0, 0, 20, 20, SHARE_W, SHARE_H); }
+    }
+    imagefilledrectangle($im, 0, 0, SHARE_W, SHARE_H, imagecolorallocatealpha($im, 74, 13, 27, 62));
+
+    // The whole photo in the middle, in a thin gold frame
+    $s  = min((SHARE_H - 44) / $h, (SHARE_W - 120) / $w);
+    $pw = (int)round($w * $s); $ph = (int)round($h * $s);
+    $x  = intdiv(SHARE_W - $pw, 2); $y = intdiv(SHARE_H - $ph, 2);
+    imagefilledrectangle($im, $x - 5, $y - 5, $x + $pw + 4, $y + $ph + 4, imagecolorallocate($im, 217, 190, 130));
+    imagefilledrectangle($im, $x - 3, $y - 3, $x + $pw + 2, $y + $ph + 2, imagecolorallocate($im, 251, 246, 238));
+    imagecopyresampled($im, $src, $x, $y, 0, 0, $pw, $ph, $w, $h);
+
+    imageinterlace($im, true);
+    $tmp = $out . '.' . bin2hex(random_bytes(4)) . '.part';
+    foreach ([84, 72, 58] as $q) {                                       // WhatsApp skips pictures that are too heavy
+        if (!@imagejpeg($im, $tmp, $q)) { @unlink($tmp); return null; }
+        clearstatcache(true, $tmp);
+        if (filesize($tmp) < 290 * 1024) { break; }
+    }
+    if (!@rename($tmp, $out)) { @unlink($tmp); return is_file($out) ? $outRel : null; }     // another visitor was quicker
+    return $outRel;
 }
 
 /* ---------------------------------------------------------------------------
@@ -597,7 +682,28 @@ function fetch_products(string $tail = "WHERE p.status='active' ORDER BY p.creat
     }
     $stmt = db()->prepare($sql);
     $stmt->execute($params);
-    return $stmt->fetchAll();
+    return use_photos_that_exist($stmt->fetchAll());
+}
+
+/** A saree whose main photo file is missing is shown with its next photo that is there (normally nothing is missing). */
+function use_photos_that_exist(array $rows): array {
+    $lost = [];
+    foreach ($rows as $r) {
+        foreach (['primary_image', 'hover_image'] as $k) {
+            if (!empty($r[$k]) && !photo_available($r[$k])) { $lost[(int)$r['id']] = []; }
+        }
+    }
+    if (!$lost) { return $rows; }
+    foreach (db()->query("SELECT product_id, image_url FROM product_images WHERE status = 'active' AND product_id IN (" . implode(',', array_keys($lost)) . ") ORDER BY is_primary DESC, sort_order, id") as $i) {
+        if (photo_available($i['image_url'])) { $lost[(int)$i['product_id']][] = $i['image_url']; }
+    }
+    foreach ($rows as &$r) {
+        if (isset($lost[(int)$r['id']])) {
+            $r['primary_image'] = $lost[(int)$r['id']][0] ?? null;
+            $r['hover_image']   = $lost[(int)$r['id']][1] ?? null;
+        }
+    }
+    return $rows;
 }
 
 /**
@@ -1173,12 +1279,11 @@ function unique_slug(string $base, string $table, ?int $ignoreId = null): string
  */
 function delete_product_photo(?string $rel): bool {
     $rel = (string)$rel;
-    if (strpos($rel, 'assets/uploads/products/') !== 0 || !is_file(ROOT_PATH . '/' . $rel)) { return false; }
+    if (strpos($rel, 'assets/uploads/products/') !== 0) { return false; }
     $s = db()->prepare("SELECT 1 FROM order_items WHERE product_image = ? OR product_image LIKE ? LIMIT 1");
     $s->execute([$rel, '%/' . $rel]);
     if ($s->fetchColumn()) { return false; }      // kept for order history
-    @unlink(preg_replace('/\.(jpe?g|png|webp)$/i', '', ROOT_PATH . '/' . $rel) . '-sm.webp');   // its phone-size copy
-    return @unlink(ROOT_PATH . '/' . $rel);
+    return delete_upload($rel);
 }
 
 /**
@@ -1195,6 +1300,10 @@ function unused_uploads(): array {
         foreach (glob(ROOT_PATH . '/assets/uploads/' . $dir . '/*') ?: [] as $f) {
             if (!is_file($f) || str_starts_with(basename($f), '.')) { continue; }
             $rel = 'assets/uploads/' . $dir . '/' . basename($f);
+            if (upload_is_derived(basename($f))) {                  // the small copy / share picture belongs to its photo
+                $stem = preg_replace('/-(sm\.webp|share\.jpg)$/i', '', $rel);
+                foreach (['webp', 'jpg', 'jpeg', 'png'] as $x) { if (isset($used["$stem.$x"])) { continue 2; } }
+            }
             if (!isset($used[$rel]) && filemtime($f) < time() - 3600) { $files[] = $rel; $bytes += filesize($f); }   // skip uploads still in progress
         }
     }
@@ -1331,6 +1440,7 @@ function recompress_existing_uploads(int $limit = 150): array {
             foreach (['product_images' => 'image_url', 'order_items' => 'product_image', 'categories' => 'image_url', 'banners' => 'image_url'] as $t => $col) {
                 db()->prepare("UPDATE $t SET $col = ? WHERE $col = ? OR $col LIKE ?")->execute([$newRel, $oldRel, '%/' . $oldRel]);
             }
+            delete_upload($oldRel);                                  // the JPG / PNG is gone: drop its smaller pictures and spare copy too
             $saved += max(0, $before - (int)filesize($newAbs));
             $done++;
         }

@@ -911,6 +911,7 @@ ol.mini-list, ol.sc-steps, ol.timeline, ol.order-steps { list-style: none; paddi
 .check-list { display: grid; }
 .ck { display: flex; align-items: flex-start; gap: 12px; padding: 13px 0; border-top: 1px solid var(--ad-line-soft); }
 .ck:first-child { border-top: 0; padding-top: 2px; }
+.ck:target { scroll-margin-top: 110px; border-radius: 12px; background: var(--pill-amber-bg); box-shadow: 0 0 0 10px var(--pill-amber-bg); }
 .ck-ic { width: 28px; height: 28px; flex: 0 0 auto; border-radius: 50%; display: grid; place-items: center; }
 .ck.ok .ck-ic { background: var(--pill-green-bg); color: var(--pill-green-fg); }
 .ck.warn .ck-ic { background: var(--pill-amber-bg); color: var(--pill-amber-fg); }

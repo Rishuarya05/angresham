@@ -14,13 +14,18 @@
  *                           Google links and the sitemap. Leave '' to use Admin → Settings → Website → Website
  *                           address (it fills itself in when an admin first opens the panel on the real domain).
  *
+ *  'uploads_copy' => 'auto' a spare copy of every uploaded photo and video, so an update of the site can never lose
+ *                           them. 'auto' = on the live site, in "angresham-uploads" next to the website folder (nothing
+ *                           on a local copy); or a full folder path of your own; or false to switch it off.
+ *
  *  'csp_strict' => false    false: inline scripts are still allowed; the strict rule only reports what it would block
  *                           (Admin → Launch checklist shows the reports). Set to true once the site has run live for
  *                           a week or two with no reports — then injected scripts can no longer run at all.
  */
 return [
-    'mode'        => 'auto',
-    'force_https' => true,
-    'site_url'    => '',
-    'csp_strict'  => false,
+    'mode'         => 'auto',
+    'force_https'  => true,
+    'site_url'     => '',
+    'uploads_copy' => 'auto',
+    'csp_strict'   => false,
 ];

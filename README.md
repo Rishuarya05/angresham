@@ -93,6 +93,10 @@ clear logs and **download a database backup**. Open it on your computer now and 
    After uploading newer files, open the admin panel and press **Update database** when it asks (Launch checklist).
 3. **Upload the files** — everything in this folder **except** `.claude/`, `.vscode/` and `docs/`.
    Make sure `logs/` and `assets/uploads/` are writable.
+   **Later updates:** replace only the changed code files and never empty the website folder first. The photos
+   (`assets/uploads/`), passwords (`config/*.local.php`) and logs exist only on the server, not on GitHub.
+   As a safety net the live site keeps a copy of every uploaded photo in `angresham-uploads`, next to `public_html`,
+   and puts missing photos back by itself (Launch checklist → *Photos are safe during updates*). Don't delete that folder.
 4. **Secrets go in `*.local.php` files** (server only — `.gitignore` keeps them out of git, `.htaccess` keeps them off the web). Each one only needs the values you change:
    - `config/db.local.php` — `<?php $DB_NAME = '…'; $DB_USER = '…'; $DB_PASS = '…';` (hosting database).
    - Email: easiest in **Admin → Settings → Email** (Gmail + 16-letter App Password, checked with Gmail before saving, plus a test email). `config/mail-config.local.php` also works.
@@ -113,3 +117,4 @@ clear logs and **download a database backup**. Open it on your computer now and 
    and one real online order yourself, check the emails arrive, and cancel them.
 9. **Google** — submit `https://your-domain/sitemap.xml` in Google Search Console.
 10. **Backups** — download one from the Launch checklist weekly and turn on your host's automatic backups.
+    It holds the database only; download the `assets/uploads` folder from the File Manager now and then too.

@@ -26,12 +26,13 @@ $active_nav = $active_nav ?? '';
     <script<?= csp_nonce_attr() ?>>/* attach the CSRF token to every same-site POST made by the store's scripts */(function(){var m=document.querySelector('meta[name="csrf"]');if(!m||!window.fetch)return;var tok=m.content,f=window.fetch;window.fetch=function(u,o){try{o=o||{};var meth=String(o.method||'GET').toUpperCase(),s=typeof u==='string'?u:(u&&u.url)||'';if(meth==='POST'&&(s.charAt(0)==='/'||s.indexOf(location.origin)===0)){var h=new Headers(o.headers||{});if(!h.has('X-CSRF-Token'))h.set('X-CSRF-Token',tok);o.headers=h;}}catch(e){}return f.call(this,u,o);};})();</script>
     <title><?= e($page_title) ?></title>
 <?php
-    // Share previews + canonical URL. Pages may set $page_image (absolute URL), $page_type, $page_jsonld, $page_noindex.
+    // Share previews + canonical URL. Pages may set $page_image (absolute URL), $page_image_size ([width, height, type]),
+    // $page_image_alt, $page_type, $page_jsonld, $page_noindex.
     $ag_reqPath   = strtok($_SERVER['REQUEST_URI'] ?? '/', '?');
     $ag_query     = [];
     foreach (['id', 'category', 'q'] as $k) { if (isset($_GET[$k]) && $_GET[$k] !== '') { $ag_query[$k] = $_GET[$k]; } }
     // Share image: the page's own photo, else the brand card (WhatsApp / Facebook can't show SVG images)
-    if (empty($page_image) || preg_match('/\.svg(\?|$)/i', (string)$page_image)) { $page_image = abs_url('assets/images/og-default.png'); }
+    if (empty($page_image) || preg_match('/\.svg(\?|$)/i', (string)$page_image)) { $page_image = abs_url('assets/images/og-default.png'); $page_image_size = [1200, 630, 'image/png']; }
     $ag_canonical = !empty($page_canonical) ? (string)$page_canonical   // pages with a readable address (products, categories) name it
         : site_origin() . $ag_reqPath . ($ag_query ? '?' . http_build_query($ag_query) : '');
     $ag_private   = (bool)preg_match('#/(cart|checkout|payment|profile|orders|wishlist)/#', $ag_reqPath) || !empty($page_noindex) || http_response_code() === 404;
@@ -50,6 +51,14 @@ $active_nav = $active_nav ?? '';
     <meta property="og:url" content="<?= e($ag_canonical) ?>">
 <?php if (!empty($page_image)): ?>
     <meta property="og:image" content="<?= e($page_image) ?>">
+<?php if (!empty($page_image_size)): /* with the size, the very first share already shows the picture */ ?>
+    <meta property="og:image:width" content="<?= (int)$page_image_size[0] ?>">
+    <meta property="og:image:height" content="<?= (int)$page_image_size[1] ?>">
+    <meta property="og:image:type" content="<?= e($page_image_size[2]) ?>">
+<?php endif; ?>
+<?php if (!empty($page_image_alt)): ?>
+    <meta property="og:image:alt" content="<?= e($page_image_alt) ?>">
+<?php endif; ?>
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:image" content="<?= e($page_image) ?>">
 <?php else: ?>
@@ -83,6 +92,13 @@ $active_nav = $active_nav ?? '';
     <script<?= csp_nonce_attr() ?>>
         document.documentElement.classList.add('js');
         window.AG_BASE = "<?= e(rtrim(BASE_URL, '/')) ?>";
+        /* a photo that can't be loaded becomes the store's placeholder, never a broken-image icon */
+        document.addEventListener('error', function (e) {
+            var i = e.target;
+            if (!i || i.tagName !== 'IMG' || (i.currentSrc || i.src).indexOf('/assets/uploads/') < 0) return;
+            i.removeAttribute('srcset');
+            i.src = window.AG_BASE + '/assets/images/placeholder.php?name=' + encodeURIComponent((i.alt || 'AngResham').split(' — ')[0]);
+        }, true);
         try { if (sessionStorage.getItem('ag_intro')) { document.documentElement.classList.add('no-intro'); }<?= ($active_nav ?? '') !== 'home' ? " else { sessionStorage.setItem('ag_intro', '1'); }" : '' ?> } catch (e) {}
     </script>
 </head>

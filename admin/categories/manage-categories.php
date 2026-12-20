@@ -20,7 +20,7 @@ function save_category_photo(array $f): array {
     return ['assets/uploads/categories/' . $fn, null];
 }
 function drop_category_photo(?string $path): void {
-    if ($path && strpos($path, 'assets/uploads/categories/') === 0 && is_file(ROOT_PATH . '/' . $path)) { @unlink(ROOT_PATH . '/' . $path); }
+    if ($path && strpos($path, 'assets/uploads/categories/') === 0) { delete_upload($path); }
 }
 
 $errors = [];

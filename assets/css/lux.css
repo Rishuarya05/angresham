@@ -596,6 +596,46 @@ body {
 .qv-more { color: var(--maroon); font-weight: 600; font-size: 13.5px; margin-top: 6px; }
 
 /* =====================================================
+   Share sheet (product page; phones normally open their own share menu instead)
+   ===================================================== */
+.share-modal { position: fixed; inset: 0; z-index: 9980; visibility: hidden; pointer-events: none; transition: visibility 0s .35s; }
+.share-modal.open { visibility: visible; pointer-events: auto; transition: none; }
+.sh-backdrop { position: absolute; inset: 0; background: rgba(40,12,20,.55); opacity: 0; transition: opacity .35s ease; }
+.share-modal.open .sh-backdrop { opacity: 1; }
+.sh-panel {
+    position: absolute; left: 50%; top: 50%; width: min(460px, calc(100vw - 28px)); max-height: calc(100vh - 40px); overflow: auto;
+    padding: 28px 28px 26px; background: linear-gradient(180deg, #FFFDF9, var(--cream)); border-radius: var(--radius-lg);
+    box-shadow: 0 0 0 1px rgba(217,190,130,.5), 0 40px 90px rgba(40,12,20,.4);
+    transform: translate(-50%, -46%) scale(.96); opacity: 0; transition: transform .45s var(--lx-ease), opacity .3s ease;
+}
+.share-modal.open .sh-panel { transform: translate(-50%, -50%); opacity: 1; }
+.sh-x { position: absolute; top: 14px; right: 14px; }
+.sh-item { display: flex; align-items: center; gap: 16px; padding-right: 40px; }
+.sh-item img { flex: 0 0 auto; width: 76px; height: 95px; object-fit: cover; object-position: center top; border-radius: 14px; box-shadow: 0 0 0 3px #fff, 0 0 0 4px var(--gold-soft), 0 14px 26px -12px rgba(76,11,24,.45); }
+.sh-item div { min-width: 0; }
+.sh-item b { display: block; margin: 6px 0 3px; font-family: var(--font-display); font-size: 1.4rem; font-weight: 600; line-height: 1.12; color: var(--maroon); overflow-wrap: anywhere; }
+.sh-item em { font-style: normal; font-size: 14.5px; font-weight: 500; color: var(--ink); }
+.sh-ways { display: flex; justify-content: space-between; gap: 6px; margin: 24px 0 20px; padding-top: 22px; border-top: 1px solid var(--line); }
+.sh-way { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12px; color: var(--ink); }
+.sh-way i { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; color: #fff; box-shadow: 0 10px 20px -10px rgba(51,22,28,.5); transition: transform .35s var(--lx-ease); }
+.sh-way:hover i { transform: translateY(-3px) scale(1.05); }
+.sh-way svg { width: 25px; height: 25px; }
+.sh-wa i { background: #25D366; } .sh-wa svg { width: 29px; height: 29px; }
+.sh-fb i { background: #1877F2; }
+.sh-pin i { background: #E60023; }
+.sh-tg i { background: #229ED9; }
+.sh-mail i { background: linear-gradient(135deg, var(--maroon), var(--rose-gold)); }
+.sh-link { display: flex; align-items: center; gap: 8px; padding: 5px 5px 5px 18px; background: #fff; border: 1px solid var(--gold-soft); border-radius: 999px; }
+.sh-link input { flex: 1; min-width: 0; border: 0; background: none; font-size: 13.5px; color: var(--muted); text-overflow: ellipsis; }
+.sh-link input:focus-visible { box-shadow: none; }
+.sh-link .btn { flex: 0 0 auto; min-width: 112px; padding: 11px 18px; border-radius: 999px; font-size: 13px; }
+.sh-link .btn.done { background: #1E874B; border-color: #1E874B; }
+@media (max-width: 719px) {
+    .sh-panel { left: 0; top: auto; bottom: 0; width: 100%; max-height: 92vh; padding: 26px 20px calc(22px + env(safe-area-inset-bottom, 0px)); border-radius: 26px 26px 0 0; transform: translateY(105%); opacity: 1; }
+    .share-modal.open .sh-panel { transform: none; }
+}
+
+/* =====================================================
    Mini-cart drawer
    ===================================================== */
 .mc-panel {
@@ -661,5 +701,5 @@ body {
 .nf-search input { flex: 1; border: 1px solid var(--gold-soft); border-radius: 999px; padding: 10px 16px; background: #fff; }
 
 @media (prefers-reduced-motion: reduce) {
-    .qv-dialog, .mc-panel, .mc-line, .suggest-pop { transition: none !important; animation: none !important; opacity: 1; }
+    .qv-dialog, .sh-panel, .sh-way i, .mc-panel, .mc-line, .suggest-pop { transition: none !important; animation: none !important; opacity: 1; }
 }

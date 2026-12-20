@@ -156,6 +156,7 @@
     .pd-page .pd-main:has(.pd-dots) .pd-counter { display: none; }
     .pd-page .pd-badge { top: 16px; left: 16px; z-index: 3; }
     .pd-page .pd-main .pd-wish { top: 14px; right: 14px; z-index: 3; }
+    .pd-page .pd-main .pd-share { top: 66px; right: 14px; z-index: 3; }
     .pd-zoom-hint { left: 16px; bottom: 18px; z-index: 3; font-size: 11px; }
     .pd-page .pd-main.lx-holding .pd-zoom-hint, .pd-page .pd-main.lx-holding .pd-dots { opacity: 0; }
 
